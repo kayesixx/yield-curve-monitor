@@ -1,0 +1,23 @@
+[project]
+name = "yield-curve-monitor"
+version = "1.0.0"
+description = "US Treasury yield-curve monitor: inversion history, recession lead times, probit recession odds, daily alerts"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+ycm = "ycm.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ycm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

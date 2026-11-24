@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the yield curve monitor every weekday evening (UK time)
+
+[Timer]
+# FRED posts the day's Treasury yields by the following afternoon; 21:30 UK
+# Tue-Sat picks up each US trading day. Persistent catches runs missed while asleep.
+OnCalendar=Tue..Sat 21:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

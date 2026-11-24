@@ -1,0 +1,9 @@
+[Unit]
+Description=Yield curve monitor: daily data refresh, alerts, charts, report
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/yield-curve-monitor
+ExecStart=%h/yield-curve-monitor/.venv/bin/ycm run --refresh

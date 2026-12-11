@@ -1,5 +1,5 @@
 [Unit]
-Description=Yield curve monitor: daily data refresh, alerts, charts, report
+Description=Yield curve monitor: daily data refresh, alerts, charts, report, push to GitHub
 Wants=network-online.target
 After=network-online.target
 
@@ -7,3 +7,4 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=%h/yield-curve-monitor
 ExecStart=%h/yield-curve-monitor/.venv/bin/ycm run --refresh
+ExecStartPost=%h/yield-curve-monitor/deploy/publish.sh

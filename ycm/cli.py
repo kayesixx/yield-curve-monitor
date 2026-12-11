@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report
+from . import alerts, analysis, charts, data, preview, report, site
 from .data import PROJECT_DIR
 
 CHART_DIR = PROJECT_DIR / "docs"
@@ -88,11 +88,20 @@ def cmd_check(args, loaded=None) -> int:
     return 0
 
 
+def cmd_site(args, loaded=None) -> int:
+    curve, spreads, monthly = loaded or _load(args)
+    out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
+                     analysis.recession_model(monthly))
+    print(f"site: {out.relative_to(PROJECT_DIR)}")
+    return 0
+
+
 def cmd_run(args) -> int:
     loaded = _load(args)
     cmd_check(args, loaded)
     cmd_charts(args, loaded)
     cmd_report(args, loaded)
+    cmd_site(args, loaded)
     return 0
 
 
@@ -130,6 +139,7 @@ def main(argv=None) -> int:
         sp.add_argument("--move-bp", type=float, default=15,
                         help="alert when a spread moves this many bp in 5 trading days (default 15)")
         sp.add_argument("--no-notify", action="store_true", help="no desktop notification")
+    sub.add_parser("site", parents=[common], help="build the website in docs/index.html")
     sub.add_parser("preview", help="UK pre-release checklist: CPI, pay, gilts, sterling, oil")
     cp = sub.add_parser("call", help="log your call against consensus before a UK release")
     cp.add_argument("what", choices=sorted(preview.CALLABLE))
@@ -142,7 +152,7 @@ def main(argv=None) -> int:
                         format="%(levelname)s %(message)s")
     handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
-               "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
+               "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
     return handler(args)
 
 

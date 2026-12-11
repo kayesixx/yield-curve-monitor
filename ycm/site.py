@@ -1,0 +1,287 @@
+"""Static website (docs/index.html) served by GitHub Pages.
+
+One page, written for someone new to markets: the US yield curve and what it says
+about recession risk, then the UK release preview, each with plain-English notes.
+Rebuilt by ``ycm run`` every evening, so the page is never more than a day old.
+"""
+
+from __future__ import annotations
+
+import html
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from . import analysis, preview
+from .data import PROJECT_DIR
+
+OUT = PROJECT_DIR / "docs" / "index.html"
+REPO = "https://github.com/kayesixx/yield-curve-monitor"
+
+e = html.escape
+
+WHY = {
+    "CPI headline": "Prices across the whole economy vs a year ago. The Bank of England's target is 2%.",
+    "CPI core": "Inflation without food and energy, which jump around. Shows the underlying trend.",
+    "CPI services": "Haircuts, rent, restaurants. Driven by wages, so it is slow to fall. The BoE watches it most.",
+    "CPI food": "Food prices. Cooling food inflation drags the headline number down.",
+    "Pay growth (regular, 3m y/y)": "How fast wages are rising, without bonuses. Fast pay growth feeds services inflation.",
+    "Pay growth (total, 3m y/y)": "Wages including bonuses.",
+    "Unemployment rate": "Share of people looking for work. Low unemployment means workers can push for higher pay.",
+    "Bank Rate": "The Bank of England's interest rate. Everything else in UK borrowing keys off it.",
+    "Gilt 5y": "Interest rate on 5-year UK government debt. Falls when traders expect rate cuts.",
+    "Gilt 10y": "Interest rate on 10-year UK government debt. Also carries the 'fiscal premium' when the budget worries people.",
+    "Gilt 20y": "Long-term UK borrowing cost. Most sensitive to worries about government debt.",
+    "GBP/USD": "Dollars per pound. A weaker pound makes imports (oil, electronics) dearer, which pushes inflation up.",
+    "Brent ($)": "Oil price per barrel. Cheaper oil means cheaper fuel and transport, which pulls inflation down.",
+}
+
+GLOSSARY = [
+    ("Yield", "The interest rate you earn for lending to a government by buying its bonds."),
+    ("Basis point (bp)", "0.01 percentage points. 25bp is a quarter of a percent."),
+    ("Yield curve", "Yields on government debt plotted from short loans (3 months) to long ones (30 years). "
+                    "Normally it slopes up: lending for longer pays more."),
+    ("Spread", "The gap between two yields. 2s10s is the 10-year yield minus the 2-year yield."),
+    ("Inversion", "When short-term yields are above long-term ones (spread below zero). Markets are betting "
+                  "rates will have to fall, usually because the economy is expected to weaken."),
+    ("Gilt", "A UK government bond."),
+    ("CPI", "Consumer Prices Index: the official UK inflation measure, published by the ONS."),
+    ("Consensus", "The average forecast from economists before a release. Markets only move on the gap "
+                  "between the actual number and consensus: the surprise."),
+    ("Hawkish / dovish", "Hawkish: leaning towards higher rates to fight inflation. Dovish: leaning towards cuts."),
+    ("Probit model", "A statistical model that turns one number (here the 3m10y spread) into a probability "
+                     "(here, of a US recession within 12 months)."),
+]
+
+CSS = """
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e6e3dc;--up:#b4532a;--down:#2f7a55;
+--accent:#2b5c8a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--muted:#a3a29c;
+--line:#33322f;--up:#e08a62;--down:#6cc195;--accent:#8db8e0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;font-size:16px}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.75rem;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:1.3rem;margin:44px 0 6px}
+h3{font-size:1.05rem;margin:26px 0 8px}p{margin:8px 0}.muted{color:var(--muted)}small{font-size:.85rem}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 6px;font-size:.92rem}
+a{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.tldr li{margin:6px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat .k{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:1.6rem;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
+.stat .s{font-size:.85rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
+.why{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
+.up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
+.scroll{overflow-x:auto}
+figure{margin:18px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
+figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
+.dates td:first-child{font-weight:600}
+dl{margin:0}dt{font-weight:650;margin-top:12px}dd{margin:2px 0 0;color:var(--muted)}
+footer{margin-top:50px;font-size:.85rem;color:var(--muted)}
+"""
+
+
+def _arrow(sig: int) -> str:
+    return {1: '<span class="up">↑ more inflation</span>', -1: '<span class="down">↓ less inflation</span>',
+            0: '<span class="flat">– neutral</span>'}[sig]
+
+
+def _num(v: float | None, fmt: str = "{:+.1f}") -> str:
+    return "–" if v is None else fmt.format(v)
+
+
+def _pct_change(s: preview.Series, back: int) -> float | None:
+    return (s.last / s.points[-1 - back][1] - 1) * 100 if len(s.points) > back else None
+
+
+def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame,
+               episodes: dict, model: analysis.RecessionModel) -> tuple[str, list[str], str]:
+    states = {n: analysis.current_state(spreads[n]) for n in spreads.columns}
+    as_of = max(st["date"] for st in states.values())
+    rt = model.data["prob_realtime"].dropna()
+    prob = rt.iloc[-1]
+    target = rt.index[-1] + pd.DateOffset(months=model.horizon)
+    peak = rt.loc["2022":]
+    s2, s3 = states["2s10s"], states["3m10y"]
+    any_inv = s2["inverted"] or s3["inverted"]
+
+    tldr = [f"<b>US yield curve:</b> {'<span class=up>inverted</span>, a classic recession warning' if any_inv else 'the normal way round (not inverted)'}. "
+            f"The model puts the chance of a US recession by {target:%B %Y} at <b>{prob:.0%}</b> "
+            f"(it peaked at {peak.max():.0%} in {peak.idxmax():%B %Y})."]
+
+    cards = []
+    for n, st in states.items():
+        long_, short_ = {"2s10s": ("10-year", "2-year"), "3m10y": ("10-year", "3-month")}[n]
+        cards.append(
+            f'<div class="stat"><div class="k">{n} spread</div><div class="v">{st["bp"]:+.0f}bp</div>'
+            f'<div class="s">{long_} minus {short_} yield. {"Inverted" if st["inverted"] else "Positive"} since '
+            f'{st["regime_since"]:%b %Y}. {_num(st["chg_1m_bp"], "{:+.0f}")}bp this month.</div></div>')
+    cards.append(f'<div class="stat"><div class="k">Recession odds</div><div class="v">{prob:.0%}</div>'
+                 f'<div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div>')
+
+    last = curve.dropna(how="all").iloc[-1]
+    yrow = "".join(f'<td class="n">{last[t]:.2f}%</td>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
+    yhead = "".join(f'<th class="n">{t}</th>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
+
+    rows = []
+    for n, eps in episodes.items():
+        hr = analysis.hit_rate(eps)
+        lead = hr["median_lead_months"]
+        rows.append(f"<tr><td><b>{n}</b></td><td class=n>{hr['followed_by_recession']} of {hr['judged']}</td>"
+                    f"<td class=n>{'–' if lead is None else f'{lead:.0f} months'}</td></tr>")
+    eps_rows = "".join(
+        f"<tr><td>{ep.start:%b %Y}</td><td>{ep.end:%b %Y}</td><td class=n>{ep.deepest_bp:+.0f}bp</td>"
+        f"<td>{'–' if ep.recession_start is None else f'{ep.recession_start:%b %Y}'}</td>"
+        f"<td class=n>{'–' if ep.lead_months is None else f'{ep.lead_months:.0f}'}</td><td>{e(ep.outcome)}</td></tr>"
+        for ep in episodes["2s10s"])
+
+    body = f"""
+<h2 id="us">1. US yield curve: is a recession coming?</h2>
+<p class="muted">Data as of {as_of:%d %B %Y}. Source: FRED (St. Louis Fed), NBER recession dates.</p>
+<div class="card"><b>Why this matters.</b> Normally, lending to the US government for 10 years pays more than lending
+for 3 months. When that flips (the curve <i>inverts</i>), investors are betting the Fed will have to cut rates
+because the economy is heading for trouble. Inversions have come before almost every US recession since the 1970s,
+usually by about a year.</div>
+<div class="stats">{''.join(cards)}</div>
+<h3>Today's US yields</h3>
+<div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
+<figure><img src="spread_history.png" alt="Spread history with recessions shaded">
+<figcaption>The two spreads since the 1970s. Grey bands are recessions. Look for the line dipping below zero
+before each band.</figcaption></figure>
+<figure><img src="curve_snapshots.png" alt="Yield curve snapshots">
+<figcaption>The whole curve today vs earlier dates. Upward sloping is normal; downward sloping is inverted.</figcaption></figure>
+<figure><img src="recession_probability.png" alt="Recession probability">
+<figcaption>The model's recession odds over time. Past recessions (grey) tend to follow spikes above 30%.</figcaption></figure>
+<figure><img src="lead_times.png" alt="Lead times">
+<figcaption>How many months each inversion gave before the recession started.</figcaption></figure>
+<h3>Track record</h3>
+<div class="scroll"><table><tr><th>Spread</th><th class=n>Inversions followed by recession</th><th class=n>Typical warning</th></tr>
+{''.join(rows)}</table></div>
+<h3>Every 2s10s inversion</h3>
+<div class="scroll"><table><tr><th>Inverted from</th><th>to</th><th class=n>Deepest</th><th>Recession began</th>
+<th class=n>Lead (months)</th><th>Outcome</th></tr>{eps_rows}</table></div>
+<p class="muted"><small>The 2022–24 inversion was the deepest in 40 years and has not (yet) been followed by a recession,
+the first big miss for this signal.</small></p>
+"""
+    return body, tldr, f"{as_of:%d %b %Y}"
+
+
+def uk_section(data: dict) -> tuple[str, list[str]]:
+    S = {k: v for k, v in data.items() if isinstance(v, preview.Series)}
+    cpi, jobs = S.get("CPI headline"), S.get("Unemployment rate")
+    mpc = next((d for d in preview.MPC_DATES if d >= datetime.now().date()), None)
+    dates = []
+    if jobs and jobs.next_release:
+        dates.append(("Labour market", jobs.next_release, "Wages and unemployment"))
+    if cpi and cpi.next_release:
+        dates.append(("CPI inflation", cpi.next_release + ", 07:00", "The month's inflation figure"))
+    if mpc:
+        dates.append(("Bank of England decision", f"{mpc:%d %B %Y}, 12:00", "Interest rate decision"))
+    date_rows = "".join(f"<tr><td>{e(a)}</td><td>{e(b)}</td><td class=muted>{e(c)}</td></tr>" for a, b, c in dates)
+
+    def ons_rows(names):
+        out = []
+        for n in names:
+            if not (s := S.get(n)):
+                continue
+            hist = " → ".join(f"{v:.1f}" for _, v in s.points[-4:])
+            read = "" if n == "CPI headline" else _arrow(preview.signal(s, 1))
+            out.append(f"<tr><td><b>{e(n)}</b><span class=why>{e(WHY[n])}</span></td>"
+                       f"<td class=n>{s.last:.1f}%<span class=why>{e(s.points[-1][0])}</span></td>"
+                       f"<td class=n>{hist}</td><td class=n>{_num(s.change(1))}</td><td>{read}</td></tr>")
+        return "".join(out)
+
+    mk = []
+    for n in ("Bank Rate", "Gilt 5y", "Gilt 10y", "Gilt 20y", "GBP/USD", "Brent ($)"):
+        if not (s := S.get(n)):
+            continue
+        if n in ("GBP/USD", "Brent ($)"):
+            val = f"{s.last:.4f}" if n == "GBP/USD" else f"${s.last:.2f}"
+            w, m = _num(_pct_change(s, 5), "{:+.1f}%"), _num(_pct_change(s, 21), "{:+.1f}%")
+            read = _arrow(preview.signal(s, 21))
+        else:
+            val = f"{s.last:.2f}%"
+            w = _num(None if s.change(5) is None else s.change(5) * 100, "{:+.0f}bp")
+            m = _num(None if s.change(21) is None else s.change(21) * 100, "{:+.0f}bp")
+            read = ""
+        mk.append(f"<tr><td><b>{e(n)}</b><span class=why>{e(WHY[n])}</span></td><td class=n>{val}</td>"
+                  f"<td class=n>{w}</td><td class=n>{m}</td><td>{read}</td></tr>")
+
+    sigs = [preview.signal(s, 21 if n in preview.MARKETS.values() else 1)
+            for n, s in S.items() if n != "CPI headline"]
+    ups, downs = sigs.count(1), sigs.count(-1)
+    lean = ("more clues point to <b>easing</b> inflation" if downs > ups else
+            "more clues point to <b>rising</b> inflation" if ups > downs else "the clues are <b>evenly split</b>")
+    tldr = []
+    if cpi:
+        tldr.append(f"<b>UK inflation</b> is {cpi.last:.1f}% ({cpi.points[-1][0]}), vs the Bank of England's 2% target. "
+                    f"Of the clues below, {downs} point down and {ups} point up: {lean}.")
+    if dates:
+        tldr.append("<b>Coming up:</b> " + "; ".join(f"{a} on {b.split(',')[0]}" for a, b, _ in dates) + ".")
+    errs = data.get("_errors") or []
+    err_html = "".join(f"<p class=muted><small>Source unavailable today: {e(x)}</small></p>" for x in errs)
+
+    body = f"""
+<h2 id="uk">2. UK release preview: where is inflation heading?</h2>
+<p class="muted">Sources: ONS (inflation, wages, jobs), Bank of England (Bank Rate, gilt yields), Yahoo Finance (pound, oil).</p>
+<div class="card"><b>How to read this.</b> Each row is a clue about the next inflation number. The arrow says which way
+the latest move pushes it. The tally is <i>not</i> a forecast: markets only react to the <b>surprise</b>, the gap between
+the actual number and what economists expected (the consensus). So check the consensus (the "Forecast" column on
+Investing.com's economic calendar), decide whether the clues point above or below it, and write down why.</div>
+<h3>Coming up</h3>
+<div class="scroll"><table class="dates">{date_rows}</table></div>
+<h3>Inflation</h3>
+<div class="scroll"><table><tr><th>Measure</th><th class=n>Latest</th><th class=n>Last 4 months</th>
+<th class=n>1m change</th><th>Pushes CPI</th></tr>{ons_rows(["CPI headline", "CPI core", "CPI services", "CPI food"])}</table></div>
+<h3>Jobs and wages</h3>
+<div class="scroll"><table><tr><th>Measure</th><th class=n>Latest</th><th class=n>Last 4 months</th>
+<th class=n>1m change</th><th>Pushes CPI</th></tr>{ons_rows(["Pay growth (regular, 3m y/y)", "Pay growth (total, 3m y/y)", "Unemployment rate"])}</table></div>
+<h3>Markets</h3>
+<div class="scroll"><table><tr><th>Market</th><th class=n>Latest</th><th class=n>1 week</th><th class=n>1 month</th>
+<th>Pushes CPI</th></tr>{''.join(mk)}</table></div>
+<div class="card"><b>Tally:</b> {downs} clues point to less inflation, {ups} to more. {lean[0].upper() + lean[1:]}.
+Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
+{err_html}
+"""
+    return body, tldr
+
+
+def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None) -> str:
+    now = datetime.now(timezone.utc).astimezone()
+    tldr = (us[1] if us else []) + (uk[1] if uk else [])
+    gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Macro Monitor: US yield curve and UK inflation</title>
+<meta name="description" content="Daily US yield-curve recession signal and UK inflation release preview, in plain English.">
+<style>{CSS}</style></head><body><main>
+<h1>Macro Monitor</h1>
+<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.
+Updated every weekday evening. Last built {now:%a %d %b %Y, %H:%M %Z}.</p>
+<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
+<div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
+{us[0] if us else '<p class=muted>US data unavailable today.</p>'}
+{uk[0] if uk else '<p class=muted>UK data unavailable today.</p>'}
+<h2 id="glossary">Glossary</h2><div class="card"><dl>{gloss}</dl></div>
+<footer>Built by <code>ycm site</code> from <a href="{REPO}">kayesixx/yield-curve-monitor</a>.
+For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, Yahoo Finance.</footer>
+</main></body></html>
+"""
+
+
+def build(curve, spreads, monthly, episodes, model, out: Path = OUT) -> Path:
+    us = us_section(curve, spreads, monthly, episodes, model)
+    try:
+        uk = uk_section(preview.fetch_all())
+    except Exception:  # the US half still publishes if every UK source is down
+        uk = None
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(render(us, uk))
+    (out.parent / ".nojekyll").touch()
+    return out

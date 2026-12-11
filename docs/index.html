@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Macro Monitor: US yield curve and UK inflation</title>
+<meta name="description" content="Daily US yield-curve recession signal and UK inflation release preview, in plain English.">
+<style>
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e6e3dc;--up:#b4532a;--down:#2f7a55;
+--accent:#2b5c8a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--muted:#a3a29c;
+--line:#33322f;--up:#e08a62;--down:#6cc195;--accent:#8db8e0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;font-size:16px}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.75rem;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:1.3rem;margin:44px 0 6px}
+h3{font-size:1.05rem;margin:26px 0 8px}p{margin:8px 0}.muted{color:var(--muted)}small{font-size:.85rem}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 6px;font-size:.92rem}
+a{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.tldr li{margin:6px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat .k{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:1.6rem;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
+.stat .s{font-size:.85rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
+.why{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
+.up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
+.scroll{overflow-x:auto}
+figure{margin:18px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
+figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
+.dates td:first-child{font-weight:600}
+dl{margin:0}dt{font-weight:650;margin-top:12px}dd{margin:2px 0 0;color:var(--muted)}
+footer{margin-top:50px;font-size:.85rem;color:var(--muted)}
+</style></head><body><main>
+<h1>Macro Monitor</h1>
+<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.
+Updated every weekday evening. Last built Fri 11 Dec 2026, 18:17 GMT.</p>
+<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#glossary">Glossary</a><a href="https://github.com/kayesixx/yield-curve-monitor">Code</a></nav>
+<div class="card tldr"><b>The 30-second version</b><ul><li><b>US yield curve:</b> the normal way round (not inverted). The model puts the chance of a US recession by November 2027 at <b>12%</b> (it peaked at 73% in May 2023).</li><li><b>UK inflation</b> is 3.6% (2026 Oct), vs the Bank of England's 2% target. Of the clues below, 4 point down and 2 point up: more clues point to <b>easing</b> inflation.</li><li><b>Coming up:</b> Labour market on 15 December 2026; CPI inflation on 16 December 2026; Bank of England decision on 17 December 2026.</li></ul></div>
+
+<h2 id="us">1. US yield curve: is a recession coming?</h2>
+<p class="muted">Data as of 09 December 2026. Source: FRED (St. Louis Fed), NBER recession dates.</p>
+<div class="card"><b>Why this matters.</b> Normally, lending to the US government for 10 years pays more than lending
+for 3 months. When that flips (the curve <i>inverts</i>), investors are betting the Fed will have to cut rates
+because the economy is heading for trouble. Inversions have come before almost every US recession since the 1970s,
+usually by about a year.</div>
+<div class="stats"><div class="stat"><div class="k">2s10s spread</div><div class="v">+14bp</div><div class="s">10-year minus 2-year yield. Positive since Sep 2024. -21bp this month.</div></div><div class="stat"><div class="k">3m10y spread</div><div class="v">+54bp</div><div class="s">10-year minus 3-month yield. Positive since Oct 2025. -13bp this month.</div></div><div class="stat"><div class="k">Recession odds</div><div class="v">12%</div><div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div></div>
+<h3>Today's US yields</h3>
+<div class="scroll"><table><tr><th class="n">3m</th><th class="n">2y</th><th class="n">5y</th><th class="n">10y</th><th class="n">30y</th></tr><tr><td class="n">4.38%</td><td class="n">4.78%</td><td class="n">4.78%</td><td class="n">4.92%</td><td class="n">5.31%</td></tr></table></div>
+<figure><img src="spread_history.png" alt="Spread history with recessions shaded">
+<figcaption>The two spreads since the 1970s. Grey bands are recessions. Look for the line dipping below zero
+before each band.</figcaption></figure>
+<figure><img src="curve_snapshots.png" alt="Yield curve snapshots">
+<figcaption>The whole curve today vs earlier dates. Upward sloping is normal; downward sloping is inverted.</figcaption></figure>
+<figure><img src="recession_probability.png" alt="Recession probability">
+<figcaption>The model's recession odds over time. Past recessions (grey) tend to follow spikes above 30%.</figcaption></figure>
+<figure><img src="lead_times.png" alt="Lead times">
+<figcaption>How many months each inversion gave before the recession started.</figcaption></figure>
+<h3>Track record</h3>
+<div class="scroll"><table><tr><th>Spread</th><th class=n>Inversions followed by recession</th><th class=n>Typical warning</th></tr>
+<tr><td><b>2s10s</b></td><td class=n>7 of 8</td><td class=n>18 months</td></tr><tr><td><b>3m10y</b></td><td class=n>5 of 6</td><td class=n>11 months</td></tr></table></div>
+<h3>Every 2s10s inversion</h3>
+<div class="scroll"><table><tr><th>Inverted from</th><th>to</th><th class=n>Deepest</th><th>Recession began</th>
+<th class=n>Lead (months)</th><th>Outcome</th></tr><tr><td>Aug 1978</td><td>May 1980</td><td class=n>-241bp</td><td>Feb 1980</td><td class=n>18</td><td>recession</td></tr><tr><td>Sep 1980</td><td>Jul 1982</td><td class=n>-170bp</td><td>Aug 1981</td><td class=n>11</td><td>recession</td></tr><tr><td>Dec 1988</td><td>Nov 1989</td><td class=n>-45bp</td><td>Aug 1990</td><td class=n>20</td><td>recession</td></tr><tr><td>Mar 1990</td><td>Mar 1990</td><td class=n>-14bp</td><td>Aug 1990</td><td class=n>5</td><td>recession</td></tr><tr><td>May 1998</td><td>Jul 1998</td><td class=n>-7bp</td><td>Apr 2001</td><td class=n>34</td><td>recession</td></tr><tr><td>Feb 2000</td><td>Dec 2000</td><td class=n>-52bp</td><td>Apr 2001</td><td class=n>14</td><td>recession</td></tr><tr><td>Dec 2005</td><td>Jun 2007</td><td class=n>-19bp</td><td>Jan 2008</td><td class=n>24</td><td>recession</td></tr><tr><td>Jul 2022</td><td>Sep 2024</td><td class=n>-108bp</td><td>–</td><td class=n>–</td><td>no recession</td></tr></table></div>
+<p class="muted"><small>The 2022–24 inversion was the deepest in 40 years and has not (yet) been followed by a recession,
+the first big miss for this signal.</small></p>
+
+
+<h2 id="uk">2. UK release preview: where is inflation heading?</h2>
+<p class="muted">Sources: ONS (inflation, wages, jobs), Bank of England (Bank Rate, gilt yields), Yahoo Finance (pound, oil).</p>
+<div class="card"><b>How to read this.</b> Each row is a clue about the next inflation number. The arrow says which way
+the latest move pushes it. The tally is <i>not</i> a forecast: markets only react to the <b>surprise</b>, the gap between
+the actual number and what economists expected (the consensus). So check the consensus (the "Forecast" column on
+Investing.com's economic calendar), decide whether the clues point above or below it, and write down why.</div>
+<h3>Coming up</h3>
+<div class="scroll"><table class="dates"><tr><td>Labour market</td><td>15 December 2026</td><td class=muted>Wages and unemployment</td></tr><tr><td>CPI inflation</td><td>16 December 2026, 07:00</td><td class=muted>The month&#x27;s inflation figure</td></tr><tr><td>Bank of England decision</td><td>17 December 2026, 12:00</td><td class=muted>Interest rate decision</td></tr></table></div>
+<h3>Inflation</h3>
+<div class="scroll"><table><tr><th>Measure</th><th class=n>Latest</th><th class=n>Last 4 months</th>
+<th class=n>1m change</th><th>Pushes CPI</th></tr><tr><td><b>CPI headline</b><span class=why>Prices across the whole economy vs a year ago. The Bank of England&#x27;s target is 2%.</span></td><td class=n>3.6%<span class=why>2026 Oct</span></td><td class=n>2.9 → 3.1 → 3.5 → 3.6</td><td class=n>+0.1</td><td></td></tr><tr><td><b>CPI core</b><span class=why>Inflation without food and energy, which jump around. Shows the underlying trend.</span></td><td class=n>2.8%<span class=why>2026 Oct</span></td><td class=n>2.6 → 2.6 → 2.8 → 2.8</td><td class=n>+0.0</td><td><span class="flat">– neutral</span></td></tr><tr><td><b>CPI services</b><span class=why>Haircuts, rent, restaurants. Driven by wages, so it is slow to fall. The BoE watches it most.</span></td><td class=n>3.7%<span class=why>2026 Oct</span></td><td class=n>3.4 → 3.4 → 3.7 → 3.7</td><td class=n>+0.0</td><td><span class="flat">– neutral</span></td></tr><tr><td><b>CPI food</b><span class=why>Food prices. Cooling food inflation drags the headline number down.</span></td><td class=n>0.9%<span class=why>2026 Oct</span></td><td class=n>1.3 → 1.3 → 1.3 → 0.9</td><td class=n>-0.4</td><td><span class="down">↓ less inflation</span></td></tr></table></div>
+<h3>Jobs and wages</h3>
+<div class="scroll"><table><tr><th>Measure</th><th class=n>Latest</th><th class=n>Last 4 months</th>
+<th class=n>1m change</th><th>Pushes CPI</th></tr><tr><td><b>Pay growth (regular, 3m y/y)</b><span class=why>How fast wages are rising, without bonuses. Fast pay growth feeds services inflation.</span></td><td class=n>3.5%<span class=why>2026 Sep</span></td><td class=n>3.5 → 3.6 → 3.7 → 3.5</td><td class=n>-0.2</td><td><span class="down">↓ less inflation</span></td></tr><tr><td><b>Pay growth (total, 3m y/y)</b><span class=why>Wages including bonuses.</span></td><td class=n>3.6%<span class=why>2026 Sep</span></td><td class=n>4.2 → 3.9 → 3.8 → 3.6</td><td class=n>-0.2</td><td><span class="down">↓ less inflation</span></td></tr><tr><td><b>Unemployment rate</b><span class=why>Share of people looking for work. Low unemployment means workers can push for higher pay.</span></td><td class=n>4.6%<span class=why>2026 Aug</span></td><td class=n>4.9 → 4.9 → 4.7 → 4.6</td><td class=n>-0.1</td><td><span class="up">↑ more inflation</span></td></tr></table></div>
+<h3>Markets</h3>
+<div class="scroll"><table><tr><th>Market</th><th class=n>Latest</th><th class=n>1 week</th><th class=n>1 month</th>
+<th>Pushes CPI</th></tr><tr><td><b>Bank Rate</b><span class=why>The Bank of England&#x27;s interest rate. Everything else in UK borrowing keys off it.</span></td><td class=n>4.00%</td><td class=n>+0bp</td><td class=n>+0bp</td><td></td></tr><tr><td><b>Gilt 5y</b><span class=why>Interest rate on 5-year UK government debt. Falls when traders expect rate cuts.</span></td><td class=n>4.79%</td><td class=n>-11bp</td><td class=n>-5bp</td><td></td></tr><tr><td><b>Gilt 10y</b><span class=why>Interest rate on 10-year UK government debt. Also carries the &#x27;fiscal premium&#x27; when the budget worries people.</span></td><td class=n>5.12%</td><td class=n>-11bp</td><td class=n>-7bp</td><td></td></tr><tr><td><b>Gilt 20y</b><span class=why>Long-term UK borrowing cost. Most sensitive to worries about government debt.</span></td><td class=n>5.61%</td><td class=n>-11bp</td><td class=n>-6bp</td><td></td></tr><tr><td><b>GBP/USD</b><span class=why>Dollars per pound. A weaker pound makes imports (oil, electronics) dearer, which pushes inflation up.</span></td><td class=n>1.2907</td><td class=n>-0.5%</td><td class=n>-2.8%</td><td><span class="up">↑ more inflation</span></td></tr><tr><td><b>Brent ($)</b><span class=why>Oil price per barrel. Cheaper oil means cheaper fuel and transport, which pulls inflation down.</span></td><td class=n>$83.38</td><td class=n>-9.0%</td><td class=n>-10.1%</td><td><span class="down">↓ less inflation</span></td></tr></table></div>
+<div class="card"><b>Tally:</b> 4 clues point to less inflation, 2 to more. More clues point to <b>easing</b> inflation.
+Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
+
+
+<h2 id="glossary">Glossary</h2><div class="card"><dl><dt>Yield</dt><dd>The interest rate you earn for lending to a government by buying its bonds.</dd><dt>Basis point (bp)</dt><dd>0.01 percentage points. 25bp is a quarter of a percent.</dd><dt>Yield curve</dt><dd>Yields on government debt plotted from short loans (3 months) to long ones (30 years). Normally it slopes up: lending for longer pays more.</dd><dt>Spread</dt><dd>The gap between two yields. 2s10s is the 10-year yield minus the 2-year yield.</dd><dt>Inversion</dt><dd>When short-term yields are above long-term ones (spread below zero). Markets are betting rates will have to fall, usually because the economy is expected to weaken.</dd><dt>Gilt</dt><dd>A UK government bond.</dd><dt>CPI</dt><dd>Consumer Prices Index: the official UK inflation measure, published by the ONS.</dd><dt>Consensus</dt><dd>The average forecast from economists before a release. Markets only move on the gap between the actual number and consensus: the surprise.</dd><dt>Hawkish / dovish</dt><dd>Hawkish: leaning towards higher rates to fight inflation. Dovish: leaning towards cuts.</dd><dt>Probit model</dt><dd>A statistical model that turns one number (here the 3m10y spread) into a probability (here, of a US recession within 12 months).</dd></dl></div>
+<footer>Built by <code>ycm site</code> from <a href="https://github.com/kayesixx/yield-curve-monitor">kayesixx/yield-curve-monitor</a>.
+For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, Yahoo Finance.</footer>
+</main></body></html>

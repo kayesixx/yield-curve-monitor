@@ -2,7 +2,7 @@
 
 A Python tool that tracks the US Treasury yield curve every day and tests how well curve inversions have predicted US recessions since the 1970s.
 
-It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`).
+It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`), including the website.
 
 ![Spread history](docs/spread_history.png)
 
@@ -103,6 +103,10 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest          # unit tests (synthetic data, no network)
 deploy/install-timer.sh   # daily systemd user timer, Tue–Sat 21:30
 ```
+
+## Website
+
+The daily run also builds a plain-English website from the same data (`ycm site`, served by GitHub Pages from `docs/`): https://kayesixx.github.io/yield-curve-monitor/
 
 ## UK release preview
 

@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, report
+from . import alerts, analysis, charts, data, preview, report
 from .data import PROJECT_DIR
 
 CHART_DIR = PROJECT_DIR / "docs"
@@ -96,6 +96,23 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_preview(args) -> int:
+    print(preview.render(preview.fetch_all()))
+    return 0
+
+
+def cmd_call(args) -> int:
+    c = preview.add_call(args.what, args.consensus, args.mine, args.why)
+    print(f"logged: {c['what']} after {c['last_period']}: consensus {c['consensus']}, you {c['mine']}")
+    print("check it after the release with: ycm calls")
+    return 0
+
+
+def cmd_calls(args) -> int:
+    print(preview.render_calls(preview.update_calls()))
+    return 0
+
+
 def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--offline", action="store_true", help="use cached data only")
@@ -113,11 +130,19 @@ def main(argv=None) -> int:
         sp.add_argument("--move-bp", type=float, default=15,
                         help="alert when a spread moves this many bp in 5 trading days (default 15)")
         sp.add_argument("--no-notify", action="store_true", help="no desktop notification")
+    sub.add_parser("preview", help="UK pre-release checklist: CPI, pay, gilts, sterling, oil")
+    cp = sub.add_parser("call", help="log your call against consensus before a UK release")
+    cp.add_argument("what", choices=sorted(preview.CALLABLE))
+    cp.add_argument("--consensus", type=float, required=True)
+    cp.add_argument("--mine", type=float, required=True)
+    cp.add_argument("--why", required=True, help="one line: what you think and why")
+    sub.add_parser("calls", help="score your logged calls once the actual number is out")
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
+    logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
     handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
-               "report": cmd_report, "check": cmd_check, "run": cmd_run}[args.cmd]
+               "report": cmd_report, "check": cmd_check, "run": cmd_run,
+               "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
     return handler(args)
 
 

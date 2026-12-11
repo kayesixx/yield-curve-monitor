@@ -2,7 +2,7 @@
 
 A Python tool that tracks the US Treasury yield curve every day and tests how well curve inversions have predicted US recessions since the 1970s.
 
-It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply.
+It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`).
 
 ![Spread history](docs/spread_history.png)
 
@@ -11,16 +11,16 @@ It pulls free data from FRED (St. Louis Fed). It then finds every inversion of t
 The block below is written by `ycm report` and refreshed by the daily run.
 
 <!-- FINDINGS:START -->
-_Data as of 20 November 2026. Regenerate with `ycm run`._
+_Data as of 09 December 2026. Regenerate with `ycm run`._
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +29 bp | +2 | -3 | -25 | positive since Sep 2024 | 30th |
-| 3m10y | +60 bp | -23 | -28 | +42 | positive since Oct 2025 | 26th |
+| 2s10s | +14 bp | -7 | -21 | -44 | positive since Sep 2024 | 22th |
+| 3m10y | +54 bp | -20 | -13 | +11 | positive since Oct 2025 | 24th |
 
-**Recession probability (12 months ahead):** 10% for October 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
+**Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 
 ### Track record of inversions
 
@@ -50,7 +50,7 @@ _Data as of 20 November 2026. Regenerate with `ycm run`._
 
 ### Recession model
 
-Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 871 months. Ranking skill (AUC): 0.83 in-sample, 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
+Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
 
 Peak real-time probability in the 2 years before each recession:
 
@@ -103,6 +103,17 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest          # unit tests (synthetic data, no network)
 deploy/install-timer.sh   # daily systemd user timer, Tue–Sat 21:30
 ```
+
+## UK release preview
+
+`ycm preview` is an on-demand checklist for forming a view before a UK data release. It pulls the latest CPI (headline, core, services, food), pay growth and unemployment from the ONS, Bank Rate and gilt yields from the Bank of England, and GBP/USD and Brent from Yahoo Finance. It lists the next release dates, then marks each recent move as upward or downward pressure on inflation.
+
+It doesn't forecast. Prices only move on the surprise, so the point is to compare your read with consensus and write it down:
+
+    ycm call cpi --consensus 3.6 --mine 3.7 --why "services sticky, pay still hot"
+    ycm calls        # after the release: fills in the actual and scores the call
+
+`ycm calls` keeps a running record of how often you were on the right side of consensus.
 
 ## Limitations
 

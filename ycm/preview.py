@@ -1,0 +1,281 @@
+"""UK release preview: everything you need to form a view before a UK data release.
+
+``ycm preview`` pulls the latest UK inflation and labour data (ONS), Bank Rate and
+gilt yields (Bank of England), and sterling and Brent prices (Yahoo Finance), and
+reads each recent move as upward or downward pressure on the next CPI print.
+
+``ycm call`` records your own call against consensus before a release, and
+``ycm calls`` scores past calls once the ONS has published the actual number.
+All sources are free and need no API key.
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from .data import PROJECT_DIR
+
+UA = {"User-Agent": "Mozilla/5.0"}  # ons.gov.uk and Yahoo refuse Python's default agent
+ONS = "https://www.ons.gov.uk/{path}/timeseries/{sid}/{ds}/data"
+BOE = ("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes"
+       "&Datefrom={start}&Dateto=now&SeriesCodes={codes}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N")
+YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=3mo&interval=1d"
+CALLS = PROJECT_DIR / "state" / "calls.json"
+
+# label -> (ONS path, series id, dataset). The CPI ones are the annual rates.
+ONS_SERIES = {
+    "CPI headline": ("economy/inflationandpriceindices", "d7g7", "mm23"),
+    "CPI core": ("economy/inflationandpriceindices", "dko8", "mm23"),
+    "CPI services": ("economy/inflationandpriceindices", "d7nn", "mm23"),
+    "CPI food": ("economy/inflationandpriceindices", "d7g8", "mm23"),
+    "Pay growth (total, 3m y/y)": ("employmentandlabourmarket/peopleinwork/earningsandworkinghours",
+                                   "kac3", "lms"),
+    "Pay growth (regular, 3m y/y)": ("employmentandlabourmarket/peopleinwork/earningsandworkinghours",
+                                     "kai9", "lms"),
+    "Unemployment rate": ("employmentandlabourmarket/peoplenotinwork/unemployment", "mgsx", "lms"),
+}
+# Series a `ycm call` can be scored against
+CALLABLE = {"cpi": "CPI headline", "core": "CPI core", "services": "CPI services",
+            "pay": "Pay growth (regular, 3m y/y)", "unemployment": "Unemployment rate"}
+
+BOE_SERIES = {"IUDBEDR": "Bank Rate", "IUDSNZC": "Gilt 5y", "IUDMNZC": "Gilt 10y",
+              "IUDLNZC": "Gilt 20y"}
+MARKETS = {"GBPUSD=X": "GBP/USD", "BZ=F": "Brent ($)"}
+
+# Monetary Policy Committee decision dates (bankofengland.co.uk). Add new ones as announced.
+MPC_DATES = [date(2026, 12, 17)]
+
+# How a rise in each input tends to push the next CPI print or the BoE's view of it
+PRESSURE = {"CPI services": +1, "CPI core": +1, "CPI food": +1, "Pay growth (total, 3m y/y)": +1,
+            "Pay growth (regular, 3m y/y)": +1, "Unemployment rate": -1, "Brent ($)": +1,
+            "GBP/USD": -1}  # a stronger pound makes imports cheaper
+
+
+@dataclass
+class Series:
+    name: str
+    points: list[tuple[str, float]]  # (label, value), oldest first
+    next_release: str | None = None
+    source: str = ""
+
+    @property
+    def last(self) -> float:
+        return self.points[-1][1]
+
+    def change(self, back: int) -> float | None:
+        return self.last - self.points[-1 - back][1] if len(self.points) > back else None
+
+
+def _get(url: str, timeout: float = 25) -> bytes:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        return r.read()
+
+
+def ons(name: str) -> Series:
+    path, sid, ds = ONS_SERIES[name]
+    d = json.loads(_get(ONS.format(path=path, sid=sid, ds=ds)))
+    pts = [(m["date"].title(), float(m["value"])) for m in d["months"] if m.get("value")]
+    return Series(name, pts[-13:], d["description"].get("nextRelease"), "ONS")
+
+
+def boe() -> list[Series]:
+    start = (date.today() - timedelta(days=100)).strftime("%d/%b/%Y")
+    rows = _get(BOE.format(start=start, codes=",".join(BOE_SERIES))).decode().strip().splitlines()
+    head = rows[0].split(",")
+    out = {c: [] for c in head[1:]}
+    for row in rows[1:]:
+        cells = row.split(",")
+        for c, v in zip(head[1:], cells[1:]):
+            if v.strip():
+                out[c].append((cells[0], float(v)))
+    return [Series(BOE_SERIES[c], pts, None, "Bank of England") for c, pts in out.items() if pts]
+
+
+def yahoo(ticker: str) -> Series:
+    r = json.loads(_get(YAHOO.format(t=ticker)))["chart"]["result"][0]
+    closes = r["indicators"]["quote"][0]["close"]
+    pts = [(datetime.fromtimestamp(t).strftime("%d %b %Y"), c)
+           for t, c in zip(r["timestamp"], closes) if c is not None]
+    live = r["meta"].get("regularMarketPrice")
+    if live is not None and pts:
+        pts[-1] = (pts[-1][0], live)
+    return Series(MARKETS[ticker], pts, None, "Yahoo Finance")
+
+
+def fetch_all() -> dict[str, Series]:
+    jobs = {n: (ons, n) for n in ONS_SERIES} | {t: (yahoo, t) for t in MARKETS}
+    out: dict[str, Series] = {}
+    errors: list[str] = []
+    with ThreadPoolExecutor(8) as ex:
+        futs = {n: ex.submit(f, a) for n, (f, a) in jobs.items()}
+        futs["boe"] = ex.submit(boe)
+        for n, fut in futs.items():
+            try:
+                res = fut.result()
+            except Exception as e:  # one dead source shouldn't sink the preview
+                errors.append(f"{n}: {e}")
+                continue
+            for s in res if isinstance(res, list) else [res]:
+                out[s.name] = s
+    if errors:
+        out["_errors"] = errors  # type: ignore[assignment]
+    return out
+
+
+def signal(s: Series, back: int) -> int:
+    """+1 if the latest move adds to inflation pressure, -1 if it eases it, 0 if flat or n/a."""
+    sign = PRESSURE.get(s.name)
+    ch = s.change(back)
+    if not sign or ch is None:
+        return 0
+    tol = 0.005 if s.name == "GBP/USD" else 0.05 if "$" not in s.name else 1.0
+    return 0 if abs(ch) < tol else sign * (1 if ch > 0 else -1)
+
+
+ARROW = {1: "↑ pressure", -1: "↓ pressure", 0: "  neutral"}
+
+
+def _fmt(v: float | None, pct: bool = True) -> str:
+    if v is None:
+        return "   –"
+    return f"{v:+.2f}" if not pct else f"{v:+.1f}"
+
+
+def render(data: dict[str, Series], today: date | None = None) -> str:
+    today = today or date.today()
+    lines: list[str] = []
+    cpi = data.get("CPI headline")
+    pay = data.get("Unemployment rate")
+    mpc = next((d for d in MPC_DATES if d >= today), None)
+    lines.append(f"UK release preview — {today:%a %d %b %Y}")
+    lines.append("")
+    lines.append("Coming up")
+    if pay and pay.next_release:
+        lines.append(f"  Labour market (pay, unemployment)  {pay.next_release}")
+    if cpi and cpi.next_release:
+        lines.append(f"  CPI inflation                      {cpi.next_release}  (07:00)")
+    lines.append(f"  BoE decision                       {mpc:%d %B %Y} (12:00)" if mpc
+                 else "  BoE decision                       add the next date to MPC_DATES")
+
+    lines.append("")
+    lines.append("Inflation (ONS, annual rate %)        last 4 months          1m     3m   read")
+    for n in ("CPI headline", "CPI core", "CPI services", "CPI food"):
+        if s := data.get(n):
+            hist = "  ".join(f"{v:.1f}" for _, v in s.points[-4:])
+            lines.append(f"  {n:<14} {s.points[-1][0]:>9}  {hist:<22} {_fmt(s.change(1)):>5}  "
+                         f"{_fmt(s.change(3)):>5}   {ARROW[signal(s, 1)] if n != 'CPI headline' else ''}")
+
+    lines.append("")
+    lines.append("Labour market (ONS)                    last 4 months          1m     3m   read")
+    for n in ("Pay growth (regular, 3m y/y)", "Pay growth (total, 3m y/y)", "Unemployment rate"):
+        if s := data.get(n):
+            hist = "  ".join(f"{v:.1f}" for _, v in s.points[-4:])
+            lines.append(f"  {n[:28]:<28}{s.points[-1][0][-3:]:>4}  {hist:<22} "
+                         f"{_fmt(s.change(1)):>5}  {_fmt(s.change(3)):>5}   {ARROW[signal(s, 1)]}")
+
+    lines.append("")
+    lines.append("Markets                         latest      1w       1m   read")
+    for n in ("Bank Rate", "Gilt 5y", "Gilt 10y", "Gilt 20y", "GBP/USD", "Brent ($)"):
+        if s := data.get(n):
+            fx = n == "GBP/USD"
+            val = f"{s.last:.4f}" if fx else f"{s.last:.2f}"
+            w, m = s.change(5), s.change(21)
+            if n.startswith(("Gilt", "Bank")):
+                ws = "     –" if w is None else f"{w * 100:+5.0f}bp"
+                ms = "     –" if m is None else f"{m * 100:+5.0f}bp"
+            else:
+                base = s.points[-22][1] if len(s.points) > 21 else None
+                wb = s.points[-6][1] if len(s.points) > 5 else None
+                ws = "     –" if wb is None else f"{(s.last / wb - 1) * 100:+5.1f}%"
+                ms = "     –" if base is None else f"{(s.last / base - 1) * 100:+5.1f}%"
+            rd = ARROW[signal(s, 21)] if n in PRESSURE else ""
+            lines.append(f"  {n:<14} {s.points[-1][0]:>12}  {val:>8}  {ws:>7}  {ms:>7}   {rd}")
+
+    ups = sum(1 for n, s in data.items() if isinstance(s, Series) and n != "CPI headline"
+              and signal(s, 21 if n in MARKETS.values() else 1) > 0)
+    downs = sum(1 for n, s in data.items() if isinstance(s, Series) and n != "CPI headline"
+                and signal(s, 21 if n in MARKETS.values() else 1) < 0)
+    lines.append("")
+    lines.append(f"Tally: {ups} inputs pointing to more inflation pressure, {downs} to less.")
+    lines.append("This is a checklist, not a forecast. Prices only move on the surprise, so compare")
+    lines.append("your read with consensus (Investing.com calendar 'Forecast' column, Reuters poll),")
+    lines.append("then log it:  ycm call cpi --consensus 3.6 --mine 3.7 --why \"services sticky, pay hot\"")
+    if open_calls := [c for c in load_calls() if c.get("actual") is None]:
+        lines.append("")
+        lines.append("Open calls")
+        for c in open_calls:
+            lines.append(f"  {c['made']}  {c['what']}: consensus {c['consensus']}, you {c['mine']}"
+                         f" — {c['why']}")
+    if errs := data.get("_errors"):
+        lines.append("")
+        lines.extend(f"(source failed: {e})" for e in errs)  # type: ignore[union-attr]
+    lines.append("")
+    lines.append("Sources: ONS, Bank of England, Yahoo Finance.")
+    return "\n".join(lines)
+
+
+# ---- calls -------------------------------------------------------------------------------
+
+def load_calls() -> list[dict]:
+    return json.loads(CALLS.read_text()) if CALLS.exists() else []
+
+
+def save_calls(calls: list[dict]) -> None:
+    CALLS.parent.mkdir(exist_ok=True)
+    CALLS.write_text(json.dumps(calls, indent=2))
+
+
+def add_call(what: str, consensus: float, mine: float, why: str, today: date | None = None) -> dict:
+    name = CALLABLE[what]
+    s = ons(name)
+    call = {"what": what, "series": name, "made": str(today or date.today()),
+            "last_period": s.points[-1][0], "consensus": consensus, "mine": mine, "why": why,
+            "actual": None}
+    calls = load_calls() + [call]
+    save_calls(calls)
+    return call
+
+
+def score(call: dict) -> str:
+    a, c, m = call["actual"], call["consensus"], call["mine"]
+    if m == c:
+        return "no view (matched consensus)"
+    if a == c:
+        return "MISS: came in on consensus"
+    right_side = (m > c) == (a > c)
+    return "HIT: right side of consensus" if right_side else "MISS: wrong side of consensus"
+
+
+def update_calls(fetch=ons) -> list[dict]:
+    """Fill in actuals for open calls whose next print has been published."""
+    calls = load_calls()
+    cache: dict[str, Series] = {}
+    for c in calls:
+        if c["actual"] is not None:
+            continue
+        s = cache.setdefault(c["series"], fetch(c["series"]))
+        labels = [p for p, _ in s.points]
+        if c["last_period"] in labels and labels.index(c["last_period"]) < len(labels) - 1:
+            period, value = s.points[labels.index(c["last_period"]) + 1]
+            c["actual"], c["period"] = value, period
+    save_calls(calls)
+    return calls
+
+
+def render_calls(calls: list[dict]) -> str:
+    if not calls:
+        return "No calls yet. Log one before a release:  ycm call cpi --consensus 3.6 --mine 3.7 --why \"...\""
+    lines = ["Your calls"]
+    for c in calls:
+        res = "pending" if c["actual"] is None else f"actual {c['actual']} ({c['period']}) → {score(c)}"
+        lines.append(f"  {c['made']}  {c['what']:<8} consensus {c['consensus']}  you {c['mine']}  {res}")
+        lines.append(f"      why: {c['why']}")
+    done = [c for c in calls if c["actual"] is not None and c["mine"] != c["consensus"]]
+    if done:
+        hits = sum(score(c).startswith("HIT") for c in done)
+        lines.append(f"Record: {hits}/{len(done)} on the right side of consensus.")
+    return "\n".join(lines)

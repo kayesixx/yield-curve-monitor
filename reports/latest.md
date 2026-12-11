@@ -1,15 +1,15 @@
 # Yield curve monitor: latest findings
 
-_Data as of 20 November 2026. Regenerate with `ycm run`._
+_Data as of 09 December 2026. Regenerate with `ycm run`._
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +29 bp | +2 | -3 | -25 | positive since Sep 2024 | 30th |
-| 3m10y | +60 bp | -23 | -28 | +42 | positive since Oct 2025 | 26th |
+| 2s10s | +14 bp | -7 | -21 | -44 | positive since Sep 2024 | 22th |
+| 3m10y | +54 bp | -20 | -13 | +11 | positive since Oct 2025 | 24th |
 
-**Recession probability (12 months ahead):** 10% for October 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
+**Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 
 ### Track record of inversions
 
@@ -39,7 +39,7 @@ _Data as of 20 November 2026. Regenerate with `ycm run`._
 
 ### Recession model
 
-Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 871 months. Ranking skill (AUC): 0.83 in-sample, 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
+Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
 
 Peak real-time probability in the 2 years before each recession:
 

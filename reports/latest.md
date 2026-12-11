@@ -1,13 +1,13 @@
 # Yield curve monitor: latest findings
 
-_Data as of 09 December 2026. Regenerate with `ycm run`._
+_Data as of 10 December 2026. Regenerate with `ycm run`._
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +14 bp | -7 | -21 | -44 | positive since Sep 2024 | 22th |
-| 3m10y | +54 bp | -20 | -13 | +11 | positive since Oct 2025 | 24th |
+| 2s10s | +15 bp | -7 | -17 | -45 | positive since Sep 2024 | 22th |
+| 3m10y | +57 bp | -17 | -7 | +13 | positive since Oct 2025 | 25th |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 

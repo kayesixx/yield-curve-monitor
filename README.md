@@ -1,3 +1,5 @@
+[![Tests](https://github.com/kayesixx/yield-curve-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/kayesixx/yield-curve-monitor/actions/workflows/tests.yml)
+
 # US Yield Curve Monitor
 
 A Python tool that tracks the US Treasury yield curve every day and tests how well curve inversions have predicted US recessions since the 1970s.

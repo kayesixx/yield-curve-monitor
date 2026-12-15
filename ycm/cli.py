@@ -50,12 +50,16 @@ def cmd_episodes(args) -> int:
     return 0
 
 
-def cmd_charts(args, loaded=None) -> int:
+def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
+    if gilt_spreads is None:
+        gilt_spreads = preview.gilt_spreads(offline=args.offline,
+                                            max_age_hours=0 if args.refresh else 12)
     CHART_DIR.mkdir(exist_ok=True)
     usrec = monthly["usrec"]
     paths = [
         charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png"),
+        charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"),
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
                                      CHART_DIR / "recession_probability.png"),
@@ -98,8 +102,10 @@ def cmd_site(args, loaded=None) -> int:
 
 def cmd_run(args) -> int:
     loaded = _load(args)
+    gilt_spreads = preview.gilt_spreads(offline=args.offline,
+                                        max_age_hours=0 if args.refresh else 12)
     cmd_check(args, loaded)
-    cmd_charts(args, loaded)
+    cmd_charts(args, loaded, gilt_spreads)
     cmd_report(args, loaded)
     cmd_site(args, loaded)
     return 0

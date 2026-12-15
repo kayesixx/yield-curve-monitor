@@ -12,10 +12,13 @@ All sources are free and need no API key.
 from __future__ import annotations
 
 import json
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+
+import pandas as pd
 
 from .data import PROJECT_DIR
 
@@ -23,6 +26,7 @@ UA = {"User-Agent": "Mozilla/5.0"}  # ons.gov.uk and Yahoo refuse Python's defau
 ONS = "https://www.ons.gov.uk/{path}/timeseries/{sid}/{ds}/data"
 BOE = ("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes"
        "&Datefrom={start}&Dateto=now&SeriesCodes={codes}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N")
+BOE_GILT_CACHE = PROJECT_DIR / "data" / "boe_gilts.csv"
 YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=3mo&interval=1d"
 CALLS = PROJECT_DIR / "state" / "calls.json"
 
@@ -44,6 +48,7 @@ CALLABLE = {"cpi": "CPI headline", "core": "CPI core", "services": "CPI services
 
 BOE_SERIES = {"IUDBEDR": "Bank Rate", "IUDSNZC": "Gilt 5y", "IUDMNZC": "Gilt 10y",
               "IUDLNZC": "Gilt 20y"}
+BOE_GILT_SERIES = ("IUDSNZC", "IUDMNZC", "IUDLNZC")
 MARKETS = {"GBPUSD=X": "GBP/USD", "BZ=F": "Brent ($)"}
 
 # Monetary Policy Committee decision dates (bankofengland.co.uk). Add new ones as announced.
@@ -93,6 +98,49 @@ def boe() -> list[Series]:
             if v.strip():
                 out[c].append((cells[0], float(v)))
     return [Series(BOE_SERIES[c], pts, None, "Bank of England") for c, pts in out.items() if pts]
+
+
+def parse_boe_gilt_csv(raw: bytes | str) -> pd.DataFrame:
+    """Parse BoE zero-coupon gilt yields into daily spreads in basis points."""
+    from io import BytesIO, StringIO
+
+    source = BytesIO(raw) if isinstance(raw, bytes) else StringIO(raw)
+    yields = pd.read_csv(source, index_col=0, na_values=".")
+    missing = set(BOE_GILT_SERIES) - set(yields.columns)
+    if missing:
+        raise ValueError(f"BoE CSV is missing gilt series: {', '.join(sorted(missing))}")
+    yields = yields.loc[:, list(BOE_GILT_SERIES)].apply(pd.to_numeric, errors="coerce")
+    yields.index = pd.to_datetime(yields.index, dayfirst=True)
+    yields = yields.sort_index()
+    return pd.DataFrame({
+        "10y-5y": (yields["IUDMNZC"] - yields["IUDSNZC"]) * 100,
+        "20y-10y": (yields["IUDLNZC"] - yields["IUDMNZC"]) * 100,
+    }, index=yields.index).dropna(how="all")
+
+
+def gilt_spreads(offline: bool = False, max_age_hours: float = 12) -> pd.DataFrame:
+    """Return daily UK gilt curve spreads since 2000, using a local CSV cache."""
+    path = BOE_GILT_CACHE
+    if path.exists():
+        age_h = (time.time() - path.stat().st_mtime) / 3600
+        if offline or age_h < max_age_hours:
+            return parse_boe_gilt_csv(path.read_bytes())
+    elif offline:
+        raise FileNotFoundError("No cached BoE gilt data; run once with network access first")
+
+    try:
+        start = date(2000, 1, 1).strftime("%d/%b/%Y")
+        raw = _get(BOE.format(start=start, codes=",".join(BOE_GILT_SERIES)))
+        spreads = parse_boe_gilt_csv(raw)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(path)
+        return spreads
+    except Exception:
+        if path.exists():
+            return parse_boe_gilt_csv(path.read_bytes())
+        raise
 
 
 def yahoo(ticker: str) -> Series:

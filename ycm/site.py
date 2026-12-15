@@ -245,6 +245,12 @@ Investing.com's economic calendar), decide whether the clues point above or belo
 <h3>Markets</h3>
 <div class="scroll"><table><tr><th>Market</th><th class=n>Latest</th><th class=n>1 week</th><th class=n>1 month</th>
 <th>Pushes CPI</th></tr>{''.join(mk)}</table></div>
+<h3>UK gilt yield curve</h3>
+<p>A negative gilt slope means longer-term yields are below shorter-term yields, often because investors expect
+interest rates to fall as the economy weakens.</p>
+<figure><img src="gilt_slope.png" alt="UK gilt and US Treasury yield-curve slopes since 2000">
+<figcaption>UK 10-year minus 5-year and 20-year minus 10-year gilt yields, compared with the US 10-year minus
+3-month Treasury spread. Values below zero are inverted.</figcaption></figure>
 <div class="card"><b>Tally:</b> {downs} clues point to less inflation, {ups} to more. {lean[0].upper() + lean[1:]}.
 Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
 {err_html}

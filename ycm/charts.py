@@ -109,6 +109,32 @@ def spread_history(spreads: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
     return path
 
 
+def gilt_slope(spreads_uk: pd.DataFrame, us_spreads: pd.DataFrame, path: Path) -> Path:
+    """Compare UK gilt slopes with the US 10-year minus 3-month spread."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    lines = (
+        (spreads_uk["10y-5y"], "UK 10y-5y", BLUE),
+        (spreads_uk["20y-10y"], "UK 20y-10y", ORANGE),
+        (us_spreads["3m10y"], "US 10y-3m", AQUA),
+    )
+    start = pd.Timestamp("2000-01-01")
+    for series, label, color in lines:
+        series = series.loc[series.index >= start].dropna()
+        ax.plot(series.index, series.values, lw=1.1, color=color, label=label)
+    ax.axhline(0, color=INK_2, lw=0.8)
+    ax.set_xlim(left=start)
+    ax.set_ylabel("basis points")
+    ax.set_title("UK gilt and US Treasury yield-curve slopes")
+    ax.legend(loc="upper left", ncol=3)
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: Bank of England, FRED.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def curve_snapshots(curve: pd.DataFrame, spreads: pd.DataFrame, path: Path) -> Path:
     """Today's curve vs 1 and 2 years ago, plus the most inverted day on record."""
     labels = list(TENORS)

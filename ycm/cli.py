@@ -11,6 +11,7 @@ import pandas as pd
 from . import alerts, analysis, charts, data, preview, report, site
 from .data import PROJECT_DIR
 
+log = logging.getLogger(__name__)
 CHART_DIR = PROJECT_DIR / "docs"
 
 
@@ -53,18 +54,22 @@ def cmd_episodes(args) -> int:
 def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
     if gilt_spreads is None:
-        gilt_spreads = preview.gilt_spreads(offline=args.offline,
-                                            max_age_hours=0 if args.refresh else 12)
+        try:
+            gilt_spreads = preview.gilt_spreads(offline=args.offline,
+                                                max_age_hours=0 if args.refresh else 12)
+        except Exception as exc:
+            log.warning("UK gilt data unavailable (%s); skipping gilt slope chart", exc)
     CHART_DIR.mkdir(exist_ok=True)
     usrec = monthly["usrec"]
-    paths = [
-        charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png"),
-        charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"),
+    paths = [charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png")]
+    if gilt_spreads is not None:
+        paths.append(charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"))
+    paths.extend([
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
                                      CHART_DIR / "recession_probability.png"),
         charts.lead_times(_episodes(spreads, monthly), CHART_DIR / "lead_times.png"),
-    ]
+    ])
     for p in paths:
         print(f"chart: {p.relative_to(PROJECT_DIR)}")
     return 0
@@ -102,10 +107,8 @@ def cmd_site(args, loaded=None) -> int:
 
 def cmd_run(args) -> int:
     loaded = _load(args)
-    gilt_spreads = preview.gilt_spreads(offline=args.offline,
-                                        max_age_hours=0 if args.refresh else 12)
     cmd_check(args, loaded)
-    cmd_charts(args, loaded, gilt_spreads)
+    cmd_charts(args, loaded)
     cmd_report(args, loaded)
     cmd_site(args, loaded)
     return 0

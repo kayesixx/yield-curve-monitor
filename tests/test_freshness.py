@@ -41,13 +41,19 @@ def test_check_returns_failure_for_stale_curve(monkeypatch, capsys):
     assert "check failed: latest daily curve observation is stale (01 January 2000)" in capsys.readouterr().out
 
 
-def test_run_preserves_stale_check_failure(monkeypatch):
-    args = object()
-    loaded = (pd.DataFrame(), pd.DataFrame(), pd.DataFrame())
+def test_run_succeeds_after_stale_check_and_generates_outputs(monkeypatch, capsys):
+    curve = pd.DataFrame({"2y": [4.0]}, index=[pd.Timestamp("2000-01-01")])
+    spreads = pd.DataFrame({"2s10s": [10.0]}, index=curve.index)
+    loaded = (curve, spreads, pd.DataFrame())
+    args = type("Args", (), {"move_bp": 15, "no_notify": True})()
+    monkeypatch.setattr(alerts, "load_state", lambda: {})
+    monkeypatch.setattr(alerts, "evaluate", lambda *args, **kwargs: ([], {}))
+    monkeypatch.setattr(alerts, "deliver", lambda *args, **kwargs: None)
+    monkeypatch.setattr(alerts, "save_state", lambda state: None)
     monkeypatch.setattr(cli, "_load", lambda _: loaded)
-    monkeypatch.setattr(cli, "cmd_check", lambda *args: 1)
     monkeypatch.setattr(cli, "cmd_charts", lambda *args: 0)
     monkeypatch.setattr(cli, "cmd_report", lambda *args: 0)
     monkeypatch.setattr(cli, "cmd_site", lambda *args: 0)
 
-    assert cli.cmd_run(args) == 1
+    assert cli.cmd_run(args) == 0
+    assert "latest daily curve observation is stale" in capsys.readouterr().out

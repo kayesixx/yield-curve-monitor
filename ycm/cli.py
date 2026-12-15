@@ -102,11 +102,11 @@ def cmd_site(args, loaded=None) -> int:
 
 def cmd_run(args) -> int:
     loaded = _load(args)
-    check_status = cmd_check(args, loaded)
+    cmd_check(args, loaded)
     cmd_charts(args, loaded)
     cmd_report(args, loaded)
     cmd_site(args, loaded)
-    return check_status
+    return 0
 
 
 def cmd_preview(args) -> int:

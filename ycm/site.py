@@ -158,6 +158,9 @@ before each band.</figcaption></figure>
 <figcaption>The whole curve today vs earlier dates. Upward sloping is normal; downward sloping is inverted.</figcaption></figure>
 <figure><img src="recession_probability.png" alt="Recession probability">
 <figcaption>The model's recession odds over time. Past recessions (grey) tend to follow spikes above 30%.</figcaption></figure>
+<p>Its in-sample AUC is {model.auc_insample:.2f}; the annual walk-forward out-of-sample AUC is
+{model.auc_walk_forward:.2f}. The first measures how well the model fits the history it learned from; the second
+tests forecasts made using only information available at the time. 0.5 is chance, and 1.0 is perfect.</p>
 <figure><img src="lead_times.png" alt="Lead times">
 <figcaption>How many months each inversion gave before the recession started.</figcaption></figure>
 <h3>Track record</h3>

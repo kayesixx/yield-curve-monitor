@@ -77,7 +77,9 @@ def findings(spreads: pd.DataFrame, episodes: dict[str, list[analysis.Episode]],
         f"spread in percentage points; slope t-stat {f.beta / f.se_beta:.1f}, "
         f"McFadden pseudo-R² {f.pseudo_r2:.2f}, n = {f.n} months. "
         f"Ranking skill (AUC): {model.auc_insample:.2f} in-sample, "
-        f"{model.auc_realtime:.2f} real-time since {model.realtime_from:%Y} (0.5 = coin flip, 1 = perfect).")
+        f"{model.auc_walk_forward:.2f} walk-forward out of sample, and "
+        f"{model.auc_realtime:.2f} real-time since {model.realtime_from:%Y} "
+        f"(0.5 = coin flip, 1 = perfect).")
 
     # Verify (not assume) how the 30% line has behaved before past recessions
     m = model.data

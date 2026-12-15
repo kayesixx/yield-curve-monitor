@@ -249,6 +249,30 @@ def auc(score: np.ndarray, y: np.ndarray) -> float:
     return float((ranks[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
+def walk_forward(monthly: pd.DataFrame, horizon: int = 12,
+                 start: str = "1985-01-01", step_months: int = 12) -> pd.Series:
+    """Predict recession probabilities in annual blocks using only matured outcomes."""
+    if horizon < 1 or step_months < 1:
+        raise ValueError("horizon and step_months must be positive")
+    m = monthly.dropna(subset=["gs10", "tb3ms"]).copy()
+    m["spread_pp"] = m["gs10"] - bill_bond_equivalent(m["tb3ms"])
+    m["target"] = m["usrec"].shift(-horizon)
+    prob = pd.Series(np.nan, index=monthly.index, dtype=float)
+    cutoff = pd.Timestamp(start)
+    last = m.index.max()
+    while cutoff <= last:
+        known_by = cutoff - pd.DateOffset(months=horizon)
+        known = m.loc[m.index <= known_by].dropna(subset=["spread_pp", "target"])
+        if len(known) >= 240 and known["target"].nunique() == 2:
+            fit = fit_probit(known["spread_pp"], known["target"])
+            next_cutoff = cutoff + pd.DateOffset(months=step_months)
+            forecast = m.loc[(m.index >= cutoff) & (m.index < next_cutoff)]
+            forecast = forecast.dropna(subset=["spread_pp"])
+            prob.loc[forecast.index] = fit.prob(forecast["spread_pp"])
+        cutoff += pd.DateOffset(months=step_months)
+    return prob
+
+
 @dataclass
 class RecessionModel:
     fit: ProbitFit
@@ -256,6 +280,7 @@ class RecessionModel:
     horizon: int
     auc_insample: float
     auc_realtime: float
+    auc_walk_forward: float
     realtime_from: pd.Timestamp
 
 
@@ -288,14 +313,17 @@ def recession_model(monthly: pd.DataFrame, horizon: int = 12,
         f = fit_probit(known["spread_pp"], known["target"])
         rt.iloc[i] = f.prob([m["spread_pp"].iloc[i]])[0]
     m["prob_realtime"] = rt
+    m["prob_walk_forward"] = walk_forward(monthly, horizon=horizon)
 
     scored_in = m.dropna(subset=["target"])
     scored_rt = m.dropna(subset=["target", "prob_realtime"])
+    scored_wf = m.dropna(subset=["target", "prob_walk_forward"])
     return RecessionModel(
         fit=fit,
-        data=m[["spread_pp", "target", "prob_insample", "prob_realtime"]],
+        data=m[["spread_pp", "target", "prob_insample", "prob_realtime", "prob_walk_forward"]],
         horizon=horizon,
         auc_insample=auc(scored_in["prob_insample"], scored_in["target"]),
         auc_realtime=auc(scored_rt["prob_realtime"], scored_rt["target"]),
+        auc_walk_forward=auc(scored_wf["prob_walk_forward"], scored_wf["target"]),
         realtime_from=start,
     )

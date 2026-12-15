@@ -76,16 +76,20 @@ def cmd_report(args, loaded=None) -> int:
 
 
 def cmd_check(args, loaded=None) -> int:
-    _, spreads, _ = loaded or _load(args)
+    curve, spreads, _ = loaded or _load(args)
     state = alerts.load_state()
     found, new_state = alerts.evaluate(spreads, state, move_bp=args.move_bp)
     alerts.deliver(found, desktop=not args.no_notify)
     alerts.save_state(new_state)
+    as_of = curve.dropna(how="all").index[-1].date()
+    stale = data.is_stale(as_of)
+    if stale:
+        print(f"check failed: latest daily curve observation is stale ({as_of:%d %B %Y})")
     if not state:
         print("first run: baseline saved (inversion alerts compare against it from the next run)")
     elif not found:
         print("no alerts")
-    return 0
+    return int(stale)
 
 
 def cmd_site(args, loaded=None) -> int:
@@ -98,11 +102,11 @@ def cmd_site(args, loaded=None) -> int:
 
 def cmd_run(args) -> int:
     loaded = _load(args)
-    cmd_check(args, loaded)
+    check_status = cmd_check(args, loaded)
     cmd_charts(args, loaded)
     cmd_report(args, loaded)
     cmd_site(args, loaded)
-    return 0
+    return check_status
 
 
 def cmd_preview(args) -> int:

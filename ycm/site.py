@@ -8,13 +8,13 @@ Rebuilt by ``ycm run`` every evening, so the page is never more than a day old.
 from __future__ import annotations
 
 import html
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
 from . import analysis, preview
-from .data import PROJECT_DIR
+from .data import PROJECT_DIR, is_stale
 
 OUT = PROJECT_DIR / "docs" / "index.html"
 REPO = "https://github.com/kayesixx/yield-curve-monitor"
@@ -84,6 +84,8 @@ figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
 .dates td:first-child{font-weight:600}
 dl{margin:0}dt{font-weight:650;margin-top:12px}dd{margin:2px 0 0;color:var(--muted)}
 footer{margin-top:50px;font-size:.85rem;color:var(--muted)}
+.stale-banner{background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:8px;
+padding:10px 14px;margin:12px 0;font-weight:600}
 """
 
 
@@ -252,18 +254,22 @@ Falling gilt yields mean traders expect rates to peak soon; rising ones mean the
     return body, tldr
 
 
-def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None) -> str:
-    now = datetime.now(timezone.utc).astimezone()
+def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
+           as_of: date, stale: bool = False) -> str:
+    now = datetime.now(timezone.utc)
     tldr = (us[1] if us else []) + (uk[1] if uk else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
+    stale_banner = (f'<div class="stale-banner" role="status">Data may be stale: last observation '
+                    f'{as_of:%d %B %Y}</div>' if stale else "")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Macro Monitor: US yield curve and UK inflation</title>
 <meta name="description" content="Daily US yield-curve recession signal and UK inflation release preview, in plain English.">
 <style>{CSS}</style></head><body><main>
 <h1>Macro Monitor</h1>
-<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.
-Updated every weekday evening. Last built {now:%a %d %b %Y, %H:%M %Z}.</p>
+<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.</p>
+<p class="muted">Data as of {as_of:%d %B %Y} · built {now:%d %b %Y, %H:%M UTC}</p>
+{stale_banner}
 <nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
 <div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
 {us[0] if us else '<p class=muted>US data unavailable today.</p>'}
@@ -277,11 +283,12 @@ For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, Yah
 
 def build(curve, spreads, monthly, episodes, model, out: Path = OUT) -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
+    as_of = curve.dropna(how="all").index[-1].date()
     try:
         uk = uk_section(preview.fetch_all())
     except Exception:  # the US half still publishes if every UK source is down
         uk = None
     out.parent.mkdir(exist_ok=True)
-    out.write_text(render(us, uk))
+    out.write_text(render(us, uk, as_of, is_stale(as_of)))
     (out.parent / ".nojekyll").touch()
     return out

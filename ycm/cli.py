@@ -113,10 +113,15 @@ def cmd_check(args, loaded=None, japan_curve=None) -> int:
             print(f"check failed: Japan JGB data unavailable ({exc})")
             stale = True
     if japan_curve is not None:
-        japan_as_of = japan_curve.dropna(subset=["2y", "10y"]).index[-1].date()
-        if data.is_stale(japan_as_of):
-            print(f"check failed: latest Japan JGB observation is stale ({japan_as_of:%d %B %Y})")
+        observations = japan_curve.dropna(subset=["2y", "10y"])
+        if observations.empty:
+            print("check failed: Japan JGB data has no complete 2y-10y observations")
             stale = True
+        else:
+            japan_as_of = observations.index[-1].date()
+            if data.is_stale(japan_as_of):
+                print(f"check failed: latest Japan JGB observation is stale ({japan_as_of:%d %B %Y})")
+                stale = True
     if not state:
         print("first run: baseline saved (inversion alerts compare against it from the next run)")
     elif not found:

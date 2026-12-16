@@ -24,6 +24,7 @@ def test_parse_japanese_era_dates_and_headers():
         "基準日,2年,10年,30年\nR2.1.6,0.1,0.2,0.3\n"
     )
     assert curve.index[0] == pd.Timestamp("2020-01-06")
+    assert japan.parse_jgb_csv("Date,2Y,10Y,30Y\n1974/9/24,0.1,0.2,0.3\n").index[0] == pd.Timestamp("1974-09-24")
 
 
 def test_daily_curve_uses_cached_data_offline(tmp_path, monkeypatch):

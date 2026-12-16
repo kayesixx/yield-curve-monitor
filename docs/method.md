@@ -1,0 +1,107 @@
+# Method and data sources
+
+This page describes the calculations implemented by [`ycm/data.py`](../ycm/data.py), [`ycm/analysis.py`](../ycm/analysis.py), and [`ycm/preview.py`](../ycm/preview.py). The US recession model uses monthly FRED data; the UK preview and gilt chart are separate descriptive outputs.
+
+## US yield curves and spreads
+
+The daily curve contains constant-maturity Treasury yields, quoted in percent:
+
+| Tenor | FRED series |
+|---|---|
+| 1 month | `DGS1MO` |
+| 3 months | `DGS3MO` |
+| 6 months | `DGS6MO` |
+| 1 year | `DGS1` |
+| 2 years | `DGS2` |
+| 3 years | `DGS3` |
+| 5 years | `DGS5` |
+| 7 years | `DGS7` |
+| 10 years | `DGS10` |
+| 20 years | `DGS20` |
+| 30 years | `DGS30` |
+
+All are published by the [Federal Reserve Bank of St. Louis FRED database](https://fred.stlouisfed.org/). The daily spreads are calculated in basis points (bp):
+
+```text
+2s10s_t  = 100 × (10-year yield_t − 2-year yield_t)
+3m10y_t  = 100 × (10-year yield_t − 3-month yield_t)
+```
+
+The near-term forward spread compares an estimated forward 3-month rate starting 18 months ahead with today's 3-month yield. The 18- and 21-month constant-maturity yields are linearly interpolated from the 1- and 2-year yields:
+
+```text
+y18_t       = y1y_t + 0.5 × (y2y_t − y1y_t)
+y21_t       = y1y_t + 0.75 × (y2y_t − y1y_t)
+forward_t   = (1.75 × y21_t − 1.5 × y18_t) / 0.25
+NTFS_t      = 100 × (forward_t − y3m_t)
+```
+
+Here, yields are in percentage points and the output is in basis points. This is the project's interpolation-based estimate, not a directly observed forward rate.
+
+## Recession probit
+
+The monthly model series are:
+
+| Model variable | FRED series | Description |
+|---|---|---|
+| `GS10` | `GS10` | Monthly 10-year Treasury yield, percent |
+| `TB3MS` | `TB3MS` | Monthly 3-month Treasury bill rate, discount basis, percent |
+| `USREC` | `USREC` | NBER recession indicator (1 during recession, 0 otherwise) |
+
+These are also from [FRED](https://fred.stlouisfed.org/); `USREC` represents recession dates determined by the [National Bureau of Economic Research](https://www.nber.org/research/business-cycle-dating).
+
+Before calculating the model spread, the 3-month bill's discount yield is converted to a bond-equivalent yield. For discount yield `r` in percent and a 91-day bill, let `d = r / 100`:
+
+```text
+bill_BEY = 100 × (365 × d) / (360 − 91 × d)
+spread_t = GS10_t − bill_BEY_t
+```
+
+The probit uses the monthly spread to estimate the recession indicator 12 months later:
+
+```text
+P(USREC at t+12 = 1 | spread_t) = Φ(α + β × spread_t)
+```
+
+`Φ` is the standard normal cumulative distribution function. The coefficients `α` and `β` are fitted by maximum likelihood. This is a one-variable statistical association; it does not explain causes or forecast the timing of a recession.
+
+## Validation
+
+The implementation reports three probability series:
+
+- **In-sample:** fit once on the available history and score on those same observations. This describes fit, not out-of-sample forecast performance.
+- **Monthly real-time-style:** refit for each month using only recession outcomes that would have matured by then, then predict 12 months ahead.
+- **Annual-block walk-forward:** start in 1985, fit using matured outcomes, and forecast the next annual block before refitting. At least 240 training months and both outcome classes are required for a fit.
+
+Performance is summarized with area under the ROC curve (AUC), where 0.5 is chance ranking and 1.0 is perfect ranking. The walk-forward forecasts are out of sample. The real-time-style series prevents training on future outcomes, but it uses the final FRED `USREC` history—not historical publication vintages—so it cannot reproduce when recession dates were first announced.
+
+## UK series
+
+The UK release preview does not feed the US recession model. Each item and source identifier used by the preview is listed here.
+
+| Series | Source and identifier |
+|---|---|
+| CPI headline | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23/data), `d7g7` (`mm23`) |
+| CPI core | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/dko8/mm23/data), `dko8` (`mm23`) |
+| CPI services | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7nn/mm23/data), `d7nn` (`mm23`) |
+| CPI food | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g8/mm23/data), `d7g8` (`mm23`) |
+| Pay growth, total and regular | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours), `kac3` and `kai9` (`lms`) |
+| Unemployment rate | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment), `mgsx` (`lms`) |
+| Bank Rate | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDBEDR` |
+| Gilt yields, 5y / 10y / 20y | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDSNZC` / `IUDMNZC` / `IUDLNZC` |
+| GBP/USD and Brent crude | [Yahoo Finance chart data](https://query1.finance.yahoo.com/), `GBPUSD=X` and `BZ=F` |
+
+The gilt chart uses daily zero-coupon yields from 2000 onward to calculate:
+
+```text
+UK 10y−5y slope_t  = 100 × (10-year gilt yield_t − 5-year gilt yield_t)
+UK 20y−10y slope_t = 100 × (20-year gilt yield_t − 10-year gilt yield_t)
+```
+
+These values are in basis points. The chart compares the two UK slopes with the US 3m10y Treasury spread; it is not part of the probit model.
+
+## Data handling and limitations
+
+FRED series are fetched as CSV and cached locally. By default a cache younger than 12 hours is reused; when a refresh fails, an available cache is used instead. The daily curve freshness check is based on US business days. UK sources are fetched independently, so unavailable UK data does not prevent the US charts and site from being built.
+
+The recession record contains relatively few cycles, and the probit has only one predictor. NBER recession dates are retrospective, while yields and other economic relationships may change over time. Inversion episodes and model probabilities are historical indicators, not certainty about what happens next.

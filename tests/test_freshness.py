@@ -41,6 +41,22 @@ def test_check_returns_failure_for_stale_curve(monkeypatch, capsys):
     assert "check failed: latest daily curve observation is stale (01 January 2000)" in capsys.readouterr().out
 
 
+def test_check_returns_failure_for_stale_japan_curve(monkeypatch, capsys):
+    today = pd.Timestamp.today().normalize()
+    curve = pd.DataFrame({"2y": [4.0]}, index=[today])
+    spreads = pd.DataFrame({"2s10s": [10.0]}, index=curve.index)
+    japan_curve = pd.DataFrame({"2y": [1.0], "10y": [2.0], "30y": [3.0]},
+                               index=[pd.Timestamp("2000-01-03")])
+    monkeypatch.setattr(alerts, "load_state", lambda: {})
+    monkeypatch.setattr(alerts, "evaluate", lambda *args, **kwargs: ([], {}))
+    monkeypatch.setattr(alerts, "deliver", lambda *args, **kwargs: None)
+    monkeypatch.setattr(alerts, "save_state", lambda state: None)
+    args = type("Args", (), {"move_bp": 15, "no_notify": True})()
+
+    assert cli.cmd_check(args, (curve, spreads, pd.DataFrame()), japan_curve) == 1
+    assert "check failed: latest Japan JGB observation is stale (03 January 2000)" in capsys.readouterr().out
+
+
 def test_run_succeeds_after_stale_check_and_generates_outputs(monkeypatch, capsys):
     curve = pd.DataFrame({"2y": [4.0]}, index=[pd.Timestamp("2000-01-01")])
     spreads = pd.DataFrame({"2s10s": [10.0]}, index=curve.index)

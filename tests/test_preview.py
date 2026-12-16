@@ -1,5 +1,40 @@
+import os
+
+import pandas as pd
+import pytest
+
 from ycm import preview
 from ycm.preview import Series
+
+
+def test_parse_boe_gilt_csv_returns_basis_point_spreads():
+    raw = ("Date,IUDSNZC,IUDMNZC,IUDLNZC\n"
+           "03/Jan/2000,3.5,4.0,4.2\n"
+           "04/Jan/2000,.,4.1,4.4\n")
+    spreads = preview.parse_boe_gilt_csv(raw)
+    assert spreads.loc["2000-01-03", "10y-5y"] == 50
+    assert spreads.loc["2000-01-03", "20y-10y"] == pytest.approx(20)
+    assert pd.isna(spreads.loc["2000-01-04", "10y-5y"])
+    assert spreads.loc["2000-01-04", "20y-10y"] == pytest.approx(30)
+
+
+def test_gilt_spreads_uses_cached_data_offline(tmp_path, monkeypatch):
+    cache = tmp_path / "boe_gilts.csv"
+    cache.write_text("Date,IUDSNZC,IUDMNZC,IUDLNZC\n03/Jan/2000,3.5,4.0,4.2\n")
+    monkeypatch.setattr(preview, "BOE_GILT_CACHE", cache)
+    monkeypatch.setattr(preview, "_get", lambda _: (_ for _ in ()).throw(AssertionError("network used")))
+    spreads = preview.gilt_spreads(offline=True)
+    assert spreads.iloc[0]["10y-5y"] == 50
+
+
+def test_gilt_spreads_falls_back_to_cache_when_download_fails(tmp_path, monkeypatch):
+    cache = tmp_path / "boe_gilts.csv"
+    cache.write_text("Date,IUDSNZC,IUDMNZC,IUDLNZC\n03/Jan/2000,3.5,4.0,4.2\n")
+    os.utime(cache, (1, 1))
+    monkeypatch.setattr(preview, "BOE_GILT_CACHE", cache)
+    monkeypatch.setattr(preview, "_get", lambda _: (_ for _ in ()).throw(OSError("offline")))
+    spreads = preview.gilt_spreads()
+    assert spreads.iloc[0]["10y-5y"] == 50
 
 
 def test_signal_direction_follows_pressure_map():

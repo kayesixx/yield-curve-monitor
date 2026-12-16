@@ -2,9 +2,9 @@
 
 # US Yield Curve Monitor
 
-A Python tool that tracks the US Treasury yield curve every day and tests how well curve inversions have predicted US recessions since the 1970s.
+A Python tool that tracks the US Treasury yield curve every day and tests how well 2s10s, 3m10y and near-term forward spread inversions have predicted US recessions since the 1970s.
 
-It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`), including the website.
+It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year), **3m10y** (10-year minus 3-month) and **near-term forward** spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when a spread inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`), including the website.
 
 ![Spread history](docs/spread_history.png)
 
@@ -78,6 +78,7 @@ Peak real-time probability in the 2 years before each recession:
 - **The 2022–2025 inversion was the deepest and longest since the early 1980s, and no recession followed** within 36 months. Possible explanations include household and corporate balance sheets that had locked in low fixed rates during 2020–21, a large fiscal deficit, and a term premium pushed down by post-QE bond holdings. It is the best evidence that the signal can fail.
 - **COVID shows the opposite problem.** The 3m10y inverted in 2019 and a recession began in March 2020, but the cause was a pandemic, not the credit cycle the curve reflects. A "hit" like that inflates the track record.
 - **The 3m10y spread warns later but more consistently** than 2s10s: a median of about 11 months vs 18, and a 9–18 month range (excluding COVID) vs 5–34. The 3-month bill tracks the current policy rate almost exactly, which is one reason Fed research prefers this spread.
+- **The Fed Board's near-term forward spread captures expected policy easing ahead.** Engstrom & Sharpe, “The Near-Term Forward Yield Spread as a Leading Indicator” (FEDS Notes, 2018), argue that this expected near-term easing tends to precede recessions.
 - **Recessions tend to start after the curve re-steepens.** In 1990, 2001, 2008 and 2020 both spreads were 60–120 bp above their lows when the recession began, because the Fed was already cutting rates. That is why the alerts treat *un-inverting* as just as important as inverting.
 
 ## How it works
@@ -87,6 +88,7 @@ Peak real-time probability in the 2 years before each recession:
 | Data | 11 daily constant-maturity yields (1m to 30y, `DGS*`), monthly `GS10` / `TB3MS`, and the NBER recession flag `USREC`, downloaded as CSV from FRED. Cached in `data/`, refreshed at most every 12 hours, with retries. If FRED is unreachable it falls back to the cache. |
 | Episodes | A run of negative spread days. Runs less than 60 trading days apart are merged into one episode, and episodes with fewer than 10 inverted days are dropped as noise. An episode that was already inverted when the data begins is excluded, because its true start date is unknown. |
 | Lead time | Months from the first inverted day to the first month of the next NBER recession that starts *after* the inversion began and within 36 months. If the 36-month window hasn't fully passed yet, the outcome is "too early to tell". |
+| Near-term forward spread (NTFS) | The implied 3-month rate 18 months ahead minus today's 3-month yield. Treat DGS1 and DGS2 as continuously compounded zero yields; linearly interpolate to get y(18m) and y(21m), then calculate forward(18m→21m) = (y21 × 1.75 − y18 × 1.5) / 0.25 and subtract DGS3MO. |
 | Probit model | P(recession in month t+12) = Φ(α + β × spread_t). The spread is the 10-year yield minus the 3-month bill, with the bill converted from discount basis to bond-equivalent yield as the NY Fed does. Fitted by maximum likelihood with analytic standard errors. |
 | Real-time test | From 1985, the model is refitted each month using only outcomes known by that month, then used to predict 12 months ahead. This gives a fair out-of-sample track record next to the in-sample fit. Both are scored with AUC. |
 | Alerts | Spread changes sign since the last run (inverted / un-inverted); a move of at least 15 bp in 5 trading days (adjustable); data more than 7 days old. Each alert is printed, written to `state/alerts.log` and shown as a desktop notification. |
@@ -125,7 +127,7 @@ It doesn't forecast. Prices only move on the surprise, so the point is to compar
 
 - **NBER dates recessions after the fact**, often 6–12 months later. The "real-time" model uses recession flags as they are known today, not as they were announced at the time, so its real-time record is a little better than what was truly achievable.
 - **Few events.** Nine US recessions since 1960 means every hit rate here rests on a small sample. One more false signal or missed recession would change it noticeably.
-- **One variable.** The probit uses only the term spread. Adding credit spreads, the near-term forward spread (Engstrom & Sharpe, 2018) or the term premium would probably help with cases like 2022–25.
+- **One variable.** The probit uses only the 3m10y term spread. Credit spreads or the term premium could add information in cases like 2022–25.
 - **Structural change.** QE, larger Fed balance sheets and changes in who owns Treasuries may have weakened the link between the curve and growth since 2008.
 
 ## Project layout

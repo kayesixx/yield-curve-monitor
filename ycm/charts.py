@@ -59,6 +59,7 @@ plt.rcParams.update({
 SPREAD_TITLES = {
     "2s10s": "10-year minus 2-year (2s10s)",
     "3m10y": "10-year minus 3-month (3m10y)",
+    "ntfs": "18-month forward 3-month rate minus current 3-month yield (NTFS)",
 }
 
 
@@ -102,7 +103,7 @@ def spread_history(spreads: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
     axes[-1].set_xlim(right=spreads.index[-1] + pd.DateOffset(years=3))
     fig.suptitle("US Treasury yield-curve spreads", x=0.01, ha="left",
                  fontsize=14, fontweight="bold")
-    _source(fig, "Source: FRED (DGS2, DGS3MO, DGS10, USREC). Recessions dated by NBER.")
+    _source(fig, "Source: FRED (DGS1, DGS2, DGS3MO, DGS10, USREC). Recessions dated by NBER.")
     fig.tight_layout(rect=(0, 0.02, 1, 0.98))
     fig.savefig(path, dpi=150)
     plt.close(fig)

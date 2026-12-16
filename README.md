@@ -6,6 +6,8 @@ A Python tool that tracks the US Treasury yield curve every day and tests how we
 
 It pulls free data from FRED (St. Louis Fed). It then finds every inversion of the **2s10s** (10-year minus 2-year) and **3m10y** (10-year minus 3-month) spreads, measures how many months each one came before the next NBER recession, and estimates a **probit recession model** the way the New York Fed does. A systemd timer runs it every evening and sends a desktop alert when the curve inverts, un-inverts or moves sharply, then commits the refreshed charts and findings back to this repo (`deploy/publish.sh`), including the website.
 
+The site also labels recent 1-week and 1-month 2s10s moves as bull/bear steepeners or flatteners.
+
 ![Spread history](docs/spread_history.png)
 
 ## Findings

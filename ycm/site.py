@@ -136,6 +136,18 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
     yrow = "".join(f'<td class="n">{last[t]:.2f}%</td>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
     yhead = "".join(f'<th class="n">{t}</th>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
 
+    def curve_move(days: int, period: str) -> str:
+        move = analysis.curve_regime(curve, days)
+        if move is None:
+            return f"<p><b>{period}:</b> not enough data</p>"
+
+        def bp(value: float) -> str:
+            return f"{value:+.0f}".replace("-", "−")
+
+        return (f"<p><b>{period}: {e(move['label'])}</b>: "
+                f"2y {bp(move['d_short_bp'])} bp, 10y {bp(move['d_long_bp'])} bp, "
+                f"2s10s {bp(move['d_spread_bp'])} bp</p>")
+
     rows = []
     for n, eps in episodes.items():
         hr = analysis.hit_rate(eps)
@@ -158,6 +170,10 @@ usually by about a year.</div>
 <div class="stats">{''.join(cards)}</div>
 <h3>Today's US yields</h3>
 <div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
+<h3>Recent 2s10s curve moves</h3>
+{curve_move(5, "Past week")}
+{curve_move(21, "Past month")}
+<p class="muted"><small>Bull/bear describes whether yields fell/rose on average; steepener/flattener describes whether the 2s10s spread widened/narrowed.</small></p>
 <figure><img src="spread_history.png" alt="Spread history with recessions shaded">
 <figcaption>The 2s10s, 3m10y and near-term forward spreads. Grey bands are recessions. Look for a line dipping below zero
 before each band.</figcaption></figure>

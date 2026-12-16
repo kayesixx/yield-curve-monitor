@@ -160,6 +160,8 @@ def recession_probability(model: analysis.RecessionModel, usrec: pd.Series, path
             label="Fitted on full history (in-sample)")
     ax.plot(d.index, d["prob_realtime"] * 100, color=BLUE, lw=1.6,
             label=f"Real-time: refitted each month on data known then (from {model.realtime_from:%Y})")
+    ax.plot(d.index, d["prob_walk_forward"] * 100, color=BLUE, lw=1.4, ls="--",
+            label="Out of sample")
     ax.axhline(30, color=INK_2, lw=0.8)
     ax.annotate("30% reference level", (d.index[0], 30),
                 xytext=(4, 4), textcoords="offset points", fontsize=8, color=INK_2)

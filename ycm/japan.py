@@ -41,6 +41,10 @@ def _date(value: str) -> pd.Timestamp:
     if era:
         base_year = {"R": 2018, "H": 1988, "S": 1925}[era.group(1).upper()]
         value = f"{base_year + int(era.group(2))}-{int(era.group(3)):02}-{int(era.group(4)):02}"
+    else:
+        gregorian = re.fullmatch(r"(\d{4})[/-](\d{1,2})[/-](\d{1,2})", value)
+        if gregorian:
+            value = f"{int(gregorian.group(1)):04}-{int(gregorian.group(2)):02}-{int(gregorian.group(3)):02}"
     return pd.Timestamp(datetime.fromisoformat(value.replace("/", "-")))
 
 
@@ -104,13 +108,19 @@ def daily_curve(max_age_hours: float = 12, offline: bool = False) -> pd.DataFram
         raise FileNotFoundError("No cached Japan JGB data; run once with network access first")
 
     try:
-        history = parse_jgb_csv(_download(JGB_HISTORY_URL))
         try:
-            current = parse_jgb_csv(_download(JGB_URL))
-            history = pd.concat([history, current]).sort_index()
-            history = history.loc[~history.index.duplicated(keep="last")]
+            history = parse_jgb_csv(_download(JGB_HISTORY_URL))
         except Exception:
-            pass
+            if JGB_CACHE.exists():
+                raise
+            history = parse_jgb_csv(_download(JGB_URL))
+        else:
+            try:
+                current = parse_jgb_csv(_download(JGB_URL))
+                history = pd.concat([history, current]).sort_index()
+                history = history.loc[~history.index.duplicated(keep="last")]
+            except Exception:
+                pass
         JGB_CACHE.parent.mkdir(parents=True, exist_ok=True)
         tmp = JGB_CACHE.with_suffix(".tmp")
         history.to_csv(tmp)

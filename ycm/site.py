@@ -271,6 +271,8 @@ Falling gilt yields mean traders expect rates to peak soon; rising ones mean the
 def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
     slope = (curve["10y"] - curve["2y"]).mul(100)
     history = slope.loc[slope.index >= pd.Timestamp("2000-01-01")].dropna()
+    if history.empty:
+        raise ValueError("Japan JGB data contains no complete 2y-10y observations since 2000")
     current = history.iloc[-1]
     percentile = (history < current).mean() * 100
     finding = (f"Japan's current 10y-2y JGB slope is <b>{current:+.0f}bp</b>, at the "
@@ -326,9 +328,12 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
     japan = None
     stale = False
     if japan_curve is not None:
-        japan = japan_section(japan_curve)
-        japan_as_of = japan_curve.dropna(subset=["2y", "10y"]).index[-1].date()
-        stale = stale or is_stale(japan_as_of)
+        try:
+            japan = japan_section(japan_curve)
+            japan_as_of = japan_curve.dropna(subset=["2y", "10y"]).index[-1].date()
+            stale = is_stale(japan_as_of)
+        except (IndexError, ValueError):
+            japan = None
     out.parent.mkdir(exist_ok=True)
     out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan))
     (out.parent / ".nojekyll").touch()

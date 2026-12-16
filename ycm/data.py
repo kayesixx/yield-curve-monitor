@@ -11,15 +11,18 @@ import logging
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
+from pandas.tseries.holiday import USFederalHolidayCalendar
 
 log = logging.getLogger(__name__)
 
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
+STALE_AFTER_BUSINESS_DAYS = 4
 
 # Daily constant-maturity Treasury yields (%), label -> (FRED id, maturity in years)
 TENORS: dict[str, tuple[str, float]] = {
@@ -48,6 +51,19 @@ SPREADS = {
     "2s10s": ("10y", "2y"),
     "3m10y": ("10y", "3m"),
 }
+
+
+def business_days_since(observation_date: date, today: date | None = None) -> int:
+    """Count US business days after an observation through today."""
+    today = today or date.today()
+    if observation_date >= today:
+        return 0
+    business_day = pd.offsets.CustomBusinessDay(calendar=USFederalHolidayCalendar())
+    return len(pd.date_range(observation_date + timedelta(days=1), today, freq=business_day))
+
+
+def is_stale(observation_date: date, today: date | None = None) -> bool:
+    return business_days_since(observation_date, today) > STALE_AFTER_BUSINESS_DAYS
 
 
 def _download(series_id: str, timeout: float = 60, attempts: int = 4) -> bytes:

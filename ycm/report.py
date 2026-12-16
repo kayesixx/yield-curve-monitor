@@ -9,6 +9,7 @@ import pandas as pd
 
 from . import analysis
 from .data import PROJECT_DIR
+from .formatting import ordinal
 
 START, END = "<!-- FINDINGS:START -->", "<!-- FINDINGS:END -->"
 
@@ -36,7 +37,7 @@ def findings(spreads: pd.DataFrame, episodes: dict[str, list[analysis.Episode]],
         regime = "**inverted**" if st["inverted"] else "positive"
         rows.append([n, f"{st['bp']:+.0f} bp", _fmt_bp(st["chg_1w_bp"]), _fmt_bp(st["chg_1m_bp"]),
                      _fmt_bp(st["chg_1y_bp"]), f"{regime} since {st['regime_since']:%b %Y}",
-                     f"{st['percentile']:.0f}th"])
+                     ordinal(round(st["percentile"]))])
     lines.append(_md_table(rows, ["Spread", "Level", "1w Δ", "1m Δ", "1y Δ", "Regime",
                                   "Percentile vs history"]))
 

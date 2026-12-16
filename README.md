@@ -19,8 +19,8 @@ _Data as of 14 December 2026. Regenerate with `ycm run`._
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +14 bp | -8 | -10 | -45 | positive since Sep 2024 | 22th |
-| 3m10y | +47 bp | -17 | -31 | +3 | positive since Oct 2025 | 22th |
+| 2s10s | +14 bp | -8 | -10 | -45 | positive since Sep 2024 | 22nd |
+| 3m10y | +47 bp | -17 | -31 | +3 | positive since Oct 2025 | 22nd |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 

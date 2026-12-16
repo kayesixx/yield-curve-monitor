@@ -15,6 +15,7 @@ import pandas as pd
 
 from . import analysis, preview
 from .data import PROJECT_DIR
+from .formatting import ordinal
 
 OUT = PROJECT_DIR / "docs" / "index.html"
 REPO = "https://github.com/kayesixx/yield-curve-monitor"
@@ -121,7 +122,8 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
         cards.append(
             f'<div class="stat"><div class="k">{n} spread</div><div class="v">{st["bp"]:+.0f}bp</div>'
             f'<div class="s">{long_} minus {short_} yield. {"Inverted" if st["inverted"] else "Positive"} since '
-            f'{st["regime_since"]:%b %Y}. {_num(st["chg_1m_bp"], "{:+.0f}")}bp this month.</div></div>')
+            f'{st["regime_since"]:%b %Y}. {_num(st["chg_1m_bp"], "{:+.0f}")}bp this month. '
+            f'{ordinal(round(st["percentile"]))} percentile vs history.</div></div>')
     cards.append(f'<div class="stat"><div class="k">Recession odds</div><div class="v">{prob:.0%}</div>'
                  f'<div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div>')
 

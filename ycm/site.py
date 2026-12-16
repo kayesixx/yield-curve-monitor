@@ -111,8 +111,7 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
     prob = rt.iloc[-1]
     target = rt.index[-1] + pd.DateOffset(months=model.horizon)
     peak = rt.loc["2022":]
-    s2, s3 = states["2s10s"], states["3m10y"]
-    any_inv = s2["inverted"] or s3["inverted"]
+    any_inv = any(st["inverted"] for st in states.values())
 
     tldr = [f"<b>US yield curve:</b> {'<span class=up>inverted</span>, a classic recession warning' if any_inv else 'the normal way round (not inverted)'}. "
             f"The model puts the chance of a US recession by {target:%B %Y} at <b>{prob:.0%}</b> "
@@ -120,10 +119,14 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
 
     cards = []
     for n, st in states.items():
-        long_, short_ = {"2s10s": ("10-year", "2-year"), "3m10y": ("10-year", "3-month")}[n]
+        description = {
+            "2s10s": "10-year minus 2-year yield",
+            "3m10y": "10-year minus 3-month yield",
+            "ntfs": "18-month forward 3-month rate minus current 3-month yield",
+        }[n]
         cards.append(
             f'<div class="stat"><div class="k">{n} spread</div><div class="v">{st["bp"]:+.0f}bp</div>'
-            f'<div class="s">{long_} minus {short_} yield. {"Inverted" if st["inverted"] else "Positive"} since '
+            f'<div class="s">{description}. {"Inverted" if st["inverted"] else "Positive"} since '
             f'{st["regime_since"]:%b %Y}. {_num(st["chg_1m_bp"], "{:+.0f}")}bp this month. '
             f'{ordinal(round(st["percentile"]))} percentile vs history.</div></div>')
     cards.append(f'<div class="stat"><div class="k">Recession odds</div><div class="v">{prob:.0%}</div>'
@@ -156,7 +159,7 @@ usually by about a year.</div>
 <h3>Today's US yields</h3>
 <div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
 <figure><img src="spread_history.png" alt="Spread history with recessions shaded">
-<figcaption>The two spreads since the 1970s. Grey bands are recessions. Look for the line dipping below zero
+<figcaption>The 2s10s, 3m10y and near-term forward spreads. Grey bands are recessions. Look for a line dipping below zero
 before each band.</figcaption></figure>
 <figure><img src="curve_snapshots.png" alt="Yield curve snapshots">
 <figcaption>The whole curve today vs earlier dates. Upward sloping is normal; downward sloping is inverted.</figcaption></figure>

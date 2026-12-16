@@ -138,9 +138,18 @@ def daily_curve(**kw) -> pd.DataFrame:
 
 
 def spreads(curve: pd.DataFrame) -> pd.DataFrame:
-    """Daily spreads in basis points (long leg minus short leg)."""
+    """Daily spreads in basis points, including the near-term forward spread."""
     out = {name: (curve[long] - curve[short]) * 100 for name, (long, short) in SPREADS.items()}
+    y18 = interpolate_cmt(curve["1y"], curve["2y"], 1.5)
+    y21 = interpolate_cmt(curve["1y"], curve["2y"], 1.75)
+    forward = (y21 * 1.75 - y18 * 1.5) / 0.25
+    out["ntfs"] = (forward - curve["3m"]) * 100
     return pd.DataFrame(out)
+
+
+def interpolate_cmt(y1, y2, maturity: float):
+    """Linearly interpolate 1- and 2-year CMT yields at a maturity in years."""
+    return y1 + (y2 - y1) * (maturity - 1)
 
 
 def monthly(**kw) -> pd.DataFrame:

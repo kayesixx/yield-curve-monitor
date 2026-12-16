@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ycm import analysis as a
+from ycm.formatting import ordinal
+from ycm import analysis as a, data, report
 
 
 def bdays(start, values):
@@ -88,6 +89,23 @@ def test_current_state():
 def test_bond_equivalent_conversion():
     # 5% discount on a 91-day bill -> about 5.13% bond-equivalent
     assert a.bill_bond_equivalent(pd.Series([5.0])).iloc[0] == pytest.approx(5.13, abs=0.01)
+
+
+def test_cmt_interpolation_endpoints_and_ntfs_formula():
+    assert data.interpolate_cmt(4.0, 3.6, 1) == pytest.approx(4.0)
+    assert data.interpolate_cmt(4.0, 3.6, 2) == pytest.approx(3.6)
+
+    idx = pd.date_range("2020-01-02", periods=1)
+    curve = pd.DataFrame({"1y": [4.0], "2y": [3.6], "3m": [4.2],
+                          "10y": [4.5]}, index=idx)
+    # y(18m)=3.8%, y(21m)=3.7%; forward=3.1%, so NTFS=-110bp.
+    assert data.spreads(curve)["ntfs"].iloc[0] == pytest.approx(-110.0)
+
+
+def test_ordinal_percentile_suffix():
+    assert [ordinal(round(v)) for v in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"
+    ]
 
 
 def test_probit_recovers_parameters():

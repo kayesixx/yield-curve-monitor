@@ -136,6 +136,25 @@ def gilt_slope(spreads_uk: pd.DataFrame, us_spreads: pd.DataFrame, path: Path) -
     return path
 
 
+def japan_curve(curve: pd.DataFrame, path: Path) -> Path:
+    """Plot the Japanese 2-, 10-, and 30-year government bond yields."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for tenor, label, color in (("2y", "2-year JGB", BLUE), ("10y", "10-year JGB", ORANGE),
+                                ("30y", "30-year JGB", AQUA)):
+        series = curve.loc[curve.index >= pd.Timestamp("2000-01-01"), tenor].dropna()
+        ax.plot(series.index, series.values, lw=1.1, color=color, label=label)
+    ax.set_ylabel("yield (%)")
+    ax.set_title("Japan: JGB yield curve")
+    ax.legend(loc="upper left", ncol=3)
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: Japan Ministry of Finance.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def curve_snapshots(curve: pd.DataFrame, spreads: pd.DataFrame, path: Path) -> Path:
     """Today's curve vs 1 and 2 years ago, plus the most inverted day on record."""
     labels = list(TENORS)

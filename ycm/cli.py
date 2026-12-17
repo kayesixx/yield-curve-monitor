@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report, site
+from . import alerts, analysis, charts, data, fed_days, preview, report, site
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -135,6 +135,23 @@ def cmd_calls(args) -> int:
     return 0
 
 
+def cmd_fed_days(args) -> int:
+    try:
+        results = fed_days.fetch_fed_days(
+            offline=args.offline, max_age_hours=0 if args.refresh else 12
+        )
+    except FileNotFoundError as exc:
+        print(f"fed-days skipped: {exc}")
+        return 0
+
+    print(results.to_string(index=False))
+    out = PROJECT_DIR / "docs" / "fed_days.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(f"# Fed decision days\n\n{fed_days.markdown_report(results)}", encoding="utf-8")
+    print(f"report: {out.relative_to(PROJECT_DIR)}")
+    return 0
+
+
 def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--offline", action="store_true", help="use cached data only")
@@ -160,12 +177,15 @@ def main(argv=None) -> int:
     cp.add_argument("--mine", type=float, required=True)
     cp.add_argument("--why", required=True, help="one line: what you think and why")
     sub.add_parser("calls", help="score your logged calls once the actual number is out")
+    sub.add_parser("fed-days", parents=[common],
+                   help="Treasury yield moves around Fed rate decisions")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
     handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
-               "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
+               "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls,
+               "fed-days": cmd_fed_days}[args.cmd]
     return handler(args)
 
 

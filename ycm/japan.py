@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import re
 import time
 import urllib.request
@@ -14,16 +15,16 @@ import pandas as pd
 
 from .data import DATA_DIR
 
-JGB_URL = "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcm.csv"
-JGB_HISTORY_URL = "https://www.mof.go.jp/jgbs/reference/interest_rate/jgbcm_all.csv"
+JGB_URL = "https://www.mof.go.jp/jgbs/reference/interest_rate/jgbcm.csv"
+JGB_HISTORY_URL = "https://www.mof.go.jp/jgbs/reference/interest_rate/data/jgbcm_all.csv"
 JGB_CACHE = DATA_DIR / "japan_jgb.csv"
+log = logging.getLogger(__name__)
 
 
 def _decode(raw: bytes) -> str:
-    try:
+    if raw.startswith(b"\xef\xbb\xbf"):
         return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp932")
+    return raw.decode("cp932")
 
 
 def _tenor(header: str) -> str | None:
@@ -69,6 +70,8 @@ def parse_jgb_csv(raw: bytes | str) -> pd.DataFrame:
     for row in rows[header_index + 1:]:
         if len(row) <= max(columns.values()) or not row[columns["date"]].strip():
             continue
+        if row[columns["date"]].lstrip().startswith("※"):
+            continue
         try:
             observation_date = _date(row[columns["date"]])
         except ValueError:
@@ -89,7 +92,11 @@ def parse_jgb_csv(raw: bytes | str) -> pd.DataFrame:
 
 
 def _download(url: str) -> bytes:
-    request = urllib.request.Request(url)
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                               "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},
+    )
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
@@ -107,26 +114,26 @@ def daily_curve(max_age_hours: float = 12, offline: bool = False) -> pd.DataFram
     elif offline:
         raise FileNotFoundError("No cached Japan JGB data; run once with network access first")
 
-    try:
+    cached = _read_cache() if JGB_CACHE.exists() else None
+    feeds = []
+    errors = []
+    for label, url in (("historical", JGB_HISTORY_URL), ("current-month", JGB_URL)):
         try:
-            history = parse_jgb_csv(_download(JGB_HISTORY_URL))
-        except Exception:
-            if JGB_CACHE.exists():
-                raise
-            history = parse_jgb_csv(_download(JGB_URL))
-        else:
-            try:
-                current = parse_jgb_csv(_download(JGB_URL))
-                history = pd.concat([history, current]).sort_index()
-                history = history.loc[~history.index.duplicated(keep="last")]
-            except Exception:
-                pass
-        JGB_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = JGB_CACHE.with_suffix(".tmp")
-        history.to_csv(tmp)
-        tmp.replace(JGB_CACHE)
-        return history
-    except Exception:
-        if JGB_CACHE.exists():
-            return _read_cache()
-        raise
+            feeds.append(parse_jgb_csv(_download(url)))
+        except Exception as exc:
+            log.warning("Japan JGB %s download failed (%s)", label, exc)
+            errors.append(exc)
+
+    if errors and cached is not None:
+        log.warning("Using cached Japan JGB data after MOF download failure")
+        return cached
+    if not feeds:
+        raise errors[0]
+
+    curve = pd.concat(feeds).sort_index()
+    curve = curve.loc[~curve.index.duplicated(keep="last")]
+    JGB_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = JGB_CACHE.with_suffix(".tmp")
+    curve.to_csv(tmp)
+    tmp.replace(JGB_CACHE)
+    return curve

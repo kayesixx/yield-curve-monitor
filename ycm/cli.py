@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report, site
+from . import alerts, analysis, charts, data, japan, preview, report, site
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -20,6 +20,11 @@ def _load(args):
     curve = data.daily_curve(**kw)
     monthly = data.monthly(**kw)
     return curve, data.spreads(curve), monthly
+
+
+def _japan_curve(args):
+    return japan.daily_curve(offline=getattr(args, "offline", False),
+                             max_age_hours=0 if getattr(args, "refresh", False) else 12)
 
 
 def _episodes(spreads, monthly):
@@ -51,7 +56,7 @@ def cmd_episodes(args) -> int:
     return 0
 
 
-def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
+def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
     if gilt_spreads is None:
         try:
@@ -64,6 +69,13 @@ def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     paths = [charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png")]
     if gilt_spreads is not None:
         paths.append(charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"))
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            log.warning("Japan JGB data unavailable (%s); skipping JGB curve chart", exc)
+    if japan_curve is not None:
+        paths.append(charts.japan_curve(japan_curve, CHART_DIR / "japan_curve.png"))
     paths.extend([
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
@@ -84,7 +96,7 @@ def cmd_report(args, loaded=None) -> int:
     return 0
 
 
-def cmd_check(args, loaded=None) -> int:
+def cmd_check(args, loaded=None, japan_curve=None) -> int:
     curve, spreads, _ = loaded or _load(args)
     state = alerts.load_state()
     found, new_state = alerts.evaluate(spreads, state, move_bp=args.move_bp)
@@ -94,6 +106,22 @@ def cmd_check(args, loaded=None) -> int:
     stale = data.is_stale(as_of)
     if stale:
         print(f"check failed: latest daily curve observation is stale ({as_of:%d %B %Y})")
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            print(f"check failed: Japan JGB data unavailable ({exc})")
+            stale = True
+    if japan_curve is not None:
+        observations = japan_curve.dropna(subset=["2y", "10y"])
+        if observations.empty:
+            print("check failed: Japan JGB data has no complete 2y-10y observations")
+            stale = True
+        else:
+            japan_as_of = observations.index[-1].date()
+            if data.is_stale(japan_as_of):
+                print(f"check failed: latest Japan JGB observation is stale ({japan_as_of:%d %B %Y})")
+                stale = True
     if not state:
         print("first run: baseline saved (inversion alerts compare against it from the next run)")
     elif not found:
@@ -101,10 +129,15 @@ def cmd_check(args, loaded=None) -> int:
     return int(stale)
 
 
-def cmd_site(args, loaded=None) -> int:
+def cmd_site(args, loaded=None, japan_curve=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            log.warning("Japan JGB data unavailable (%s); site will omit the JGB section", exc)
     out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
-                     analysis.recession_model(monthly))
+                     analysis.recession_model(monthly), japan_curve=japan_curve)
     print(f"site: {out.relative_to(PROJECT_DIR)}")
     return 0
 

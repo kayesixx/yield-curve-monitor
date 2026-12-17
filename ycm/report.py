@@ -24,12 +24,21 @@ def _md_table(rows: list[list], header: list[str]) -> str:
     return "\n".join(out)
 
 
-def findings(spreads: pd.DataFrame, episodes: dict[str, list[analysis.Episode]],
+def findings(curve: pd.DataFrame, spreads: pd.DataFrame, episodes: dict[str, list[analysis.Episode]],
              model: analysis.RecessionModel, usrec: pd.Series) -> str:
     lines = []
     states = {n: analysis.current_state(spreads[n]) for n in spreads.columns}
     as_of = max(st["date"] for st in states.values())
     lines.append(f"_Data as of {as_of:%d %B %Y}. Regenerate with `ycm run`._\n")
+
+    move = analysis.curve_regime(curve, 21)
+    lines.append("### Past month’s 2s10s move\n")
+    if move is None:
+        lines.append("Not enough data to classify the curve move.\n")
+    else:
+        lines.append(f"**{move['label']}**: 2y {move['d_short_bp']:+.0f} bp, "
+                     f"10y {move['d_long_bp']:+.0f} bp, "
+                     f"2s10s {move['d_spread_bp']:+.0f} bp.\n")
 
     lines.append("### Where the curve is now\n")
     rows = []

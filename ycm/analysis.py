@@ -155,6 +155,37 @@ def missed_recessions(episodes: list[Episode], usrec: pd.Series, since: pd.Times
 # Current state
 # --------------------------------------------------------------------------
 
+def curve_regime(curve: pd.DataFrame, days: int, short: str = "2y", long: str = "10y",
+                 min_bp: float = 2.0) -> dict | None:
+    """Classify a recent yield-curve move as a bull/bear steepener/flattener."""
+    if days < 1:
+        raise ValueError("days must be positive")
+    observations = curve[[short, long]].dropna()
+    if len(observations) <= days:
+        return None
+
+    latest = observations.iloc[-1]
+    previous = observations.iloc[-1 - days]
+    d_short = float((latest[short] - previous[short]) * 100)
+    d_long = float((latest[long] - previous[long]) * 100)
+    d_spread = float(((latest[long] - latest[short]) -
+                      (previous[long] - previous[short])) * 100)
+    if abs(d_spread) < min_bp:
+        label = "little changed"
+    else:
+        direction = "steepener" if d_spread > 0 else "flattener"
+        cycle = "bull" if (d_short + d_long) / 2 < 0 else "bear"
+        label = f"{cycle} {direction}"
+
+    return {
+        "label": label,
+        "d_short_bp": round(d_short, 1),
+        "d_long_bp": round(d_long, 1),
+        "d_spread_bp": round(d_spread, 1),
+        "days": days,
+    }
+
+
 def current_state(spread: pd.Series) -> dict:
     """Latest level, recent changes, regime, and where today sits in history."""
     s = spread.dropna()

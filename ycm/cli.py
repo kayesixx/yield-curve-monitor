@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report, site
+from . import alerts, analysis, charts, data, preview, real_yields, report, site
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -72,6 +72,16 @@ def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     ])
     for p in paths:
         print(f"chart: {p.relative_to(PROJECT_DIR)}")
+    return 0
+
+
+def cmd_real(args) -> int:
+    yields, summary = real_yields.fetch(
+        offline=args.offline, max_age_hours=0 if args.refresh else 12
+    )
+    CHART_DIR.mkdir(exist_ok=True)
+    charts.real_breakeven(yields, CHART_DIR / "real_breakeven.png")
+    print(real_yields.format_summary(summary))
     return 0
 
 
@@ -145,6 +155,8 @@ def main(argv=None) -> int:
     sub.add_parser("status", parents=[common], help="current spreads and recession probability")
     sub.add_parser("episodes", parents=[common], help="every inversion episode and what followed")
     sub.add_parser("charts", parents=[common], help="regenerate PNG charts in docs/")
+    sub.add_parser("real", parents=[common],
+                   help="show 10-year real yield and breakeven inflation")
     sub.add_parser("report", parents=[common], help="write reports/latest.md and update README findings")
     for name in ("check", "run"):
         sp = sub.add_parser(name, parents=[common], help="evaluate alert rules" if name == "check"
@@ -164,6 +176,7 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
     handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
+               "real": cmd_real,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
                "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
     return handler(args)

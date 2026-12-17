@@ -136,6 +136,28 @@ def gilt_slope(spreads_uk: pd.DataFrame, us_spreads: pd.DataFrame, path: Path) -
     return path
 
 
+def real_breakeven(yields: pd.DataFrame, path: Path) -> Path:
+    """Plot 10-year real and breakeven yields with nominal yield overlaid."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for column, label, color, style in (
+        ("real", "10y real yield (DFII10)", BLUE, "-"),
+        ("breakeven", "10y breakeven inflation (T10YIE)", ORANGE, "-"),
+        ("nominal", "10y nominal yield (DGS10)", INK_2, "--"),
+    ):
+        series = yields[column].dropna()
+        ax.plot(series.index, series.values, lw=1.2, color=color, ls=style, label=label)
+    ax.set_ylabel("yield (%)")
+    ax.set_title("10-year Treasury yield: real yield and breakeven inflation")
+    ax.legend(loc="upper left", ncol=3)
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: FRED (DGS10, DFII10, T10YIE).")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def curve_snapshots(curve: pd.DataFrame, spreads: pd.DataFrame, path: Path) -> Path:
     """Today's curve vs 1 and 2 years ago, plus the most inverted day on record."""
     labels = list(TENORS)

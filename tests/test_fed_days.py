@@ -5,61 +5,76 @@ from ycm import cli
 from ycm.fed_days import calculate_fed_days, markdown_report
 
 
-def test_fed_decisions_use_previous_and_next_yield_observations():
+def test_fed_decisions_use_announcement_day_close_and_prior_close():
     target_upper = pd.Series(
-        [5.25, 5.5, 5.5, 5.25],
-        index=pd.to_datetime(["2024-01-04", "2024-01-05", "2024-01-08", "2024-01-09"]),
+        [5.0, 4.75],
+        index=pd.to_datetime(["2024-09-18", "2024-09-19"]),
     )
     yields = pd.DataFrame(
-        {"2y": [4.0, 4.1, 4.2, 4.0, 3.9], "10y": [4.5, 4.55, 4.6, 4.5, 4.4]},
+        {"2y": [4.0, 4.2, 4.25], "10y": [4.5, 4.6, 4.65]},
         index=pd.to_datetime([
-            "2024-01-04", "2024-01-05", "2024-01-08", "2024-01-09", "2024-01-10",
+            "2024-09-17", "2024-09-18", "2024-09-19",
         ]),
     )
 
     result = calculate_fed_days(target_upper, yields).set_index("date")
 
-    friday = result.loc[pd.Timestamp("2024-01-05")]
-    assert friday["move_bp"] == 25
-    assert friday["before_date"] == pd.Timestamp("2024-01-04")
-    assert friday["after_date"] == pd.Timestamp("2024-01-08")
-    assert friday["2y_change_bp"] == pytest.approx(20)
-    assert friday["10y_change_bp"] == pytest.approx(10)
-    assert friday["2s10s_change_bp"] == pytest.approx(-10)
+    announcement = result.loc[pd.Timestamp("2024-09-18")]
+    assert announcement["effective_date"] == pd.Timestamp("2024-09-19")
+    assert announcement["move_bp"] == -25
+    assert announcement["before_date"] == pd.Timestamp("2024-09-17")
+    assert announcement["after_date"] == pd.Timestamp("2024-09-18")
+    assert announcement["2y_change_bp"] == pytest.approx(20)
+    assert announcement["10y_change_bp"] == pytest.approx(10)
+    assert announcement["2s10s_change_bp"] == pytest.approx(-10)
 
-    tuesday = result.loc[pd.Timestamp("2024-01-09")]
-    assert tuesday["move_bp"] == -25
-    assert tuesday["before_date"] == pd.Timestamp("2024-01-08")
-    assert tuesday["after_date"] == pd.Timestamp("2024-01-10")
-    assert tuesday["2y_change_bp"] == pytest.approx(-30)
-    assert tuesday["10y_change_bp"] == pytest.approx(-20)
-    assert tuesday["2s10s_change_bp"] == pytest.approx(10)
+
+def test_weekend_announcement_uses_friday_and_monday_closes():
+    target_upper = pd.Series(
+        [0.25, 0.0],
+        index=pd.to_datetime(["2020-03-13", "2020-03-16"]),
+    )
+    yields = pd.DataFrame(
+        {"2y": [0.5, 0.25], "10y": [0.8, 0.6]},
+        index=pd.to_datetime(["2020-03-13", "2020-03-16"]),
+    )
+
+    result = calculate_fed_days(target_upper, yields).iloc[0]
+
+    assert result["date"] == pd.Timestamp("2020-03-15")
+    assert result["effective_date"] == pd.Timestamp("2020-03-16")
+    assert result["before_date"] == pd.Timestamp("2020-03-13")
+    assert result["after_date"] == pd.Timestamp("2020-03-16")
+    assert result["2y_change_bp"] == pytest.approx(-25)
+    assert result["10y_change_bp"] == pytest.approx(-20)
+    assert result["2s10s_change_bp"] == pytest.approx(5)
 
 
 def test_markdown_report_includes_summary_line():
     target_upper = pd.Series(
         [5.25, 5.5, 5.5],
-        index=pd.to_datetime(["2024-01-04", "2024-01-05", "2024-01-08"]),
+        index=pd.to_datetime(["2024-01-03", "2024-01-04", "2024-01-05"]),
     )
     yields = pd.DataFrame(
         {"2y": [4.0, 4.1, 4.2], "10y": [4.5, 4.55, 4.6]},
-        index=pd.to_datetime(["2024-01-04", "2024-01-05", "2024-01-08"]),
+        index=pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"]),
     )
 
     report = markdown_report(calculate_fed_days(target_upper, yields))
 
-    assert "| 2024-01-05 | +25.0 | 2024-01-04 | 2024-01-08 | +20.0 | +10.0 | -10.0 |" in report
-    assert "Average yield moves — hikes: 2y +20.0 bp, 2s10s -10.0 bp; cuts: no decisions." in report
+    assert "| 2024-01-03 | 2024-01-04 | +25.0 | 2024-01-02 | 2024-01-03 | +10.0 | +5.0 | -5.0 |" in report
+    assert "Window is announcement-day close versus the prior close" in report
+    assert "Average yield moves — hikes: 2y +10.0 bp, 2s10s -5.0 bp; cuts: no decisions." in report
 
 
 def test_fed_days_cli_writes_markdown(tmp_path, monkeypatch, capsys):
     target_upper = pd.Series(
         [5.25, 5.5, 5.5],
-        index=pd.to_datetime(["2024-01-04", "2024-01-05", "2024-01-08"]),
+        index=pd.to_datetime(["2024-01-03", "2024-01-04", "2024-01-05"]),
     )
     yields = pd.DataFrame(
         {"2y": [4.0, 4.1, 4.2], "10y": [4.5, 4.55, 4.6]},
-        index=pd.to_datetime(["2024-01-04", "2024-01-05", "2024-01-08"]),
+        index=pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"]),
     )
     results = calculate_fed_days(target_upper, yields)
     monkeypatch.setattr(cli, "PROJECT_DIR", tmp_path)
@@ -68,5 +83,5 @@ def test_fed_days_cli_writes_markdown(tmp_path, monkeypatch, capsys):
     assert cli.main(["fed-days", "--offline"]) == 0
 
     output = tmp_path / "docs" / "fed_days.md"
-    assert "2024-01-05" in output.read_text(encoding="utf-8")
+    assert "2024-01-03" in output.read_text(encoding="utf-8")
     assert "report: docs/fed_days.md" in capsys.readouterr().out

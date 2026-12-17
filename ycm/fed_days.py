@@ -8,16 +8,17 @@ from . import data
 
 
 def calculate_fed_days(target_upper: pd.Series, yields: pd.DataFrame) -> pd.DataFrame:
-    """Calculate yield changes from the last observation before to the first after each decision."""
+    """Calculate yield changes from the prior close through the announcement-day close."""
     target_upper = target_upper.dropna().sort_index()
     yields = yields[["2y", "10y"]].dropna().sort_index()
     decisions = target_upper[target_upper.ne(target_upper.shift())].iloc[1:]
     rows = []
 
-    for decision_date, new_rate in decisions.items():
-        previous_rate = target_upper.loc[:decision_date].iloc[-2]
-        before = yields.loc[yields.index < decision_date]
-        after = yields.loc[yields.index > decision_date]
+    for effective_date, new_rate in decisions.items():
+        announcement_date = effective_date - pd.Timedelta(days=1)
+        previous_rate = target_upper.loc[:effective_date].iloc[-2]
+        before = yields.loc[yields.index < announcement_date]
+        after = yields.loc[yields.index >= announcement_date]
         if before.empty or after.empty:
             continue
 
@@ -25,7 +26,8 @@ def calculate_fed_days(target_upper: pd.Series, yields: pd.DataFrame) -> pd.Data
         before_yields, after_yields = before.iloc[-1], after.iloc[0]
         change = (after_yields - before_yields) * 100
         rows.append({
-            "date": decision_date,
+            "date": announcement_date,
+            "effective_date": effective_date,
             "move_bp": (new_rate - previous_rate) * 100,
             "before_date": before_date,
             "after_date": after_date,
@@ -35,8 +37,8 @@ def calculate_fed_days(target_upper: pd.Series, yields: pd.DataFrame) -> pd.Data
         })
 
     columns = [
-        "date", "move_bp", "before_date", "after_date", "2y_change_bp",
-        "10y_change_bp", "2s10s_change_bp",
+        "date", "effective_date", "move_bp", "before_date", "after_date",
+        "2y_change_bp", "10y_change_bp", "2s10s_change_bp",
     ]
     return (
         pd.DataFrame(rows, columns=columns)
@@ -72,7 +74,8 @@ def summary_line(results: pd.DataFrame) -> str:
 def markdown_report(results: pd.DataFrame) -> str:
     """Render the decisions and average hike/cut moves as Markdown."""
     columns = [
-        ("date", "Decision date"),
+        ("date", "Announcement date"),
+        ("effective_date", "Effective date"),
         ("move_bp", "Rate move (bp)"),
         ("before_date", "Before"),
         ("after_date", "After"),
@@ -93,5 +96,12 @@ def markdown_report(results: pd.DataFrame) -> str:
             else:
                 values.append(f"{value:+.1f}")
         lines.append("| " + " | ".join(values) + " |")
-    lines.extend(["", summary_line(results), ""])
+    lines.extend([
+        "",
+        "Window is announcement-day close versus the prior close; daily data means it "
+        "includes other news that day.",
+        "",
+        summary_line(results),
+        "",
+    ])
     return "\n".join(lines)

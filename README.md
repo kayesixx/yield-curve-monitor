@@ -13,15 +13,15 @@ It pulls free data from FRED (St. Louis Fed). It then finds every inversion of t
 The block below is written by `ycm report` and refreshed by the daily run.
 
 <!-- FINDINGS:START -->
-_Data as of 15 December 2026. Regenerate with `ycm run`._
+_Data as of 16 December 2026. Regenerate with `ycm run`._
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +17 bp | -1 | -10 | -45 | positive since Sep 2024 | 23rd |
-| 3m10y | +45 bp | -19 | -38 | -3 | positive since Oct 2025 | 21st |
-| ntfs | +28 bp | -33 | -57 | +47 | positive since Mar 2026 | 23rd |
+| 2s10s | +19 bp | +5 | -10 | -48 | positive since Sep 2024 | 25th |
+| 3m10y | +51 bp | -3 | -27 | -5 | positive since Oct 2025 | 23rd |
+| ntfs | +34 bp | -16 | -41 | +48 | positive since Mar 2026 | 26th |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 

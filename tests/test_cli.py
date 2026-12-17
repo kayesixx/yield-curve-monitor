@@ -14,6 +14,7 @@ def test_run_continues_without_gilt_data(tmp_path, monkeypatch, caplog):
         pd.DataFrame(), pd.DataFrame({"3m10y": [1]}, index=pd.to_datetime(["2000-01-03"])),
         {"usrec": pd.Series(dtype=float)},
     ))
+    monkeypatch.setattr(cli.term_premium, "load", lambda **_: pd.DataFrame())
     monkeypatch.setattr(cli.preview, "gilt_spreads",
                         lambda **_: (_ for _ in ()).throw(OSError("BoE unavailable")))
     monkeypatch.setattr(cli, "cmd_check", lambda *_: 0)
@@ -31,6 +32,7 @@ def test_run_continues_without_gilt_data(tmp_path, monkeypatch, caplog):
         return build
 
     monkeypatch.setattr(cli.charts, "spread_history", chart("spread_history"))
+    monkeypatch.setattr(cli.charts, "term_premium", chart("term_premium"))
     monkeypatch.setattr(cli.charts, "curve_snapshots", chart("curve_snapshots"))
     monkeypatch.setattr(cli.charts, "recession_probability", chart("recession_probability"))
     monkeypatch.setattr(cli.charts, "lead_times", chart("lead_times"))
@@ -40,5 +42,6 @@ def test_run_continues_without_gilt_data(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="ycm.cli"):
         assert cli.cmd_run(args) == 0
 
-    assert built == ["spread_history", "curve_snapshots", "recession_probability", "lead_times"]
+    assert built == ["spread_history", "term_premium", "curve_snapshots",
+                     "recession_probability", "lead_times"]
     assert "skipping gilt slope chart" in caplog.text

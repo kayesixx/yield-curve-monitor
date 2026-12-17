@@ -136,6 +136,35 @@ def gilt_slope(spreads_uk: pd.DataFrame, us_spreads: pd.DataFrame, path: Path) -
     return path
 
 
+def term_premium(history: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
+    """Plot the Kim-Wright 10-year term premium since 1990."""
+    series = history["term_premium"].dropna()
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    _shade_recessions(ax, usrec, start=series.index[0])
+    ax.plot(series.index, series.values, lw=1.1, color=BLUE)
+    ax.axhline(0, color=INK_2, lw=0.8)
+    last_date, last_value = series.index[-1], series.iloc[-1]
+    ax.plot([last_date], [last_value], "o", ms=5, color=BLUE, mec=SURFACE, mew=1.5)
+    ax.annotate(f"{last_value:.2f}%\n{last_date:%d %b %Y}", (last_date, last_value),
+                xytext=(8, 0), textcoords="offset points", va="center",
+                fontsize=9, color=INK)
+    ax.set_ylabel("percent")
+    ax.set_title("10-year Treasury term premium (Kim-Wright)")
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.set_xlim(right=series.index[-1] + pd.DateOffset(years=2))
+    ax.legend(handles=[Line2D([], [], color=BLUE, lw=1.5, label="Term premium"),
+                       Patch(color=RECESSION, label="NBER recession")],
+              loc="upper left", ncol=2)
+    _source(fig, "Source: FRED (THREEFYTP10, THREEFY10). "
+                 "Expectations component = THREEFY10 − THREEFYTP10. "
+                 "Recessions dated by NBER.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def curve_snapshots(curve: pd.DataFrame, spreads: pd.DataFrame, path: Path) -> Path:
     """Today's curve vs 1 and 2 years ago, plus the most inverted day on record."""
     labels = list(TENORS)

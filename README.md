@@ -115,6 +115,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/ycm run         # daily job: alerts + charts (docs/) + report (README, reports/latest.md)
 .venv/bin/ycm check --move-bp 10   # alerts only, with a tighter threshold
 .venv/bin/ycm status --offline     # cached data only
+.venv/bin/ycm boe-days             # recent gilt moves around BoE rate decisions
 
 .venv/bin/pytest          # unit tests (synthetic data, no network)
 deploy/install-timer.sh   # daily systemd user timer, Tue–Sat 21:30

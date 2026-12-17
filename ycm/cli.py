@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report, site
+from . import alerts, analysis, charts, data, preview, report, site, term_premium
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -51,6 +51,22 @@ def cmd_episodes(args) -> int:
     return 0
 
 
+def cmd_term_premium(args) -> int:
+    kw = {"offline": args.offline, "max_age_hours": 0 if args.refresh else 12}
+    stats = term_premium.summary(term_premium.load(**kw))
+    one_month = stats["term_premium_1m_bp"]
+    one_year = stats["term_premium_1y_bp"]
+    month_text = f"{one_month:+.0f}" if one_month is not None else "n/a"
+    year_text = f"{one_year:+.0f}" if one_year is not None else "n/a"
+    print(
+        f"10y term premium {stats['term_premium']:.2f}% "
+        f"(expectations {stats['expectations']:.2f}%); "
+        f"term premium 1m {month_text} bp, 1y {year_text} bp; "
+        f"{stats['percentile']:.0f}th percentile [{stats['date']:%Y-%m-%d}]"
+    )
+    return 0
+
+
 def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
     if gilt_spreads is None:
@@ -62,9 +78,12 @@ def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     CHART_DIR.mkdir(exist_ok=True)
     usrec = monthly["usrec"]
     paths = [charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png")]
+    history = term_premium.load(offline=args.offline,
+                                max_age_hours=0 if args.refresh else 12)
     if gilt_spreads is not None:
         paths.append(charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"))
     paths.extend([
+        charts.term_premium(history, usrec, CHART_DIR / "term_premium.png"),
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
                                      CHART_DIR / "recession_probability.png"),
@@ -144,6 +163,8 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", parents=[common], help="current spreads and recession probability")
     sub.add_parser("episodes", parents=[common], help="every inversion episode and what followed")
+    sub.add_parser("term-premium", parents=[common],
+                   help="latest Kim-Wright 10-year term premium and expectations")
     sub.add_parser("charts", parents=[common], help="regenerate PNG charts in docs/")
     sub.add_parser("report", parents=[common], help="write reports/latest.md and update README findings")
     for name in ("check", "run"):
@@ -163,7 +184,8 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
-    handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
+    handler = {"status": cmd_status, "episodes": cmd_episodes,
+               "term-premium": cmd_term_premium, "charts": cmd_charts,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
                "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
     return handler(args)

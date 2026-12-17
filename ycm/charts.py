@@ -156,7 +156,8 @@ def term_premium(history: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
     ax.legend(handles=[Line2D([], [], color=BLUE, lw=1.5, label="Term premium"),
                        Patch(color=RECESSION, label="NBER recession")],
               loc="upper left", ncol=2)
-    _source(fig, "Source: FRED (THREEFYTP10). Expectations component = DGS10 − THREEFYTP10. "
+    _source(fig, "Source: FRED (THREEFYTP10, THREEFY10). "
+                 "Expectations component = THREEFY10 − THREEFYTP10. "
                  "Recessions dated by NBER.")
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     fig.savefig(path, dpi=150)

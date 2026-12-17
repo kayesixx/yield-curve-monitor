@@ -98,7 +98,7 @@ Peak real-time probability in the 2 years before each recession:
 
 | Step | Detail |
 |---|---|
-| Data | 11 daily constant-maturity yields (1m to 30y, `DGS*`), monthly `GS10` / `TB3MS`, and the NBER recession flag `USREC`, downloaded as CSV from FRED. Cached in `data/`, refreshed at most every 12 hours, with retries. If FRED is unreachable it falls back to the cache. |
+| Data | 11 daily constant-maturity yields (1m to 30y, `DGS*`), monthly `GS10` / `TB3MS`, Kim–Wright term premium (`THREEFYTP10`) and zero-coupon 10-year yield (`THREEFY10`), and the NBER recession flag `USREC`, downloaded as CSV from FRED. Cached in `data/`, refreshed at most every 12 hours, with retries. If FRED is unreachable it falls back to the cache. |
 | Episodes | A run of negative spread days. Runs less than 60 trading days apart are merged into one episode, and episodes with fewer than 10 inverted days are dropped as noise. An episode that was already inverted when the data begins is excluded, because its true start date is unknown. |
 | Lead time | Months from the first inverted day to the first month of the next NBER recession that starts *after* the inversion began and within 36 months. If the 36-month window hasn't fully passed yet, the outcome is "too early to tell". |
 | Probit model | P(recession in month t+12) = Φ(α + β × spread_t). The spread is the 10-year yield minus the 3-month bill, with the bill converted from discount basis to bond-equivalent yield as the NY Fed does. Fitted by maximum likelihood with analytic standard errors. |

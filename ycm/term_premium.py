@@ -7,27 +7,28 @@ import pandas as pd
 from . import data
 
 TERM_PREMIUM_SERIES = "THREEFYTP10"
-TEN_YEAR_YIELD_SERIES = "DGS10"
+ZERO_COUPON_YIELD_SERIES = "THREEFY10"
 START_DATE = pd.Timestamp("1990-01-01")
 
 
-def calculate(term_premium: pd.Series, ten_year_yield: pd.Series) -> pd.DataFrame:
+def calculate(term_premium: pd.Series, zero_coupon_yield: pd.Series) -> pd.DataFrame:
     """Align the FRED series and return term premium and expected short rates."""
     frame = pd.concat(
-        [term_premium.rename("term_premium"), ten_year_yield.rename("ten_year_yield")],
+        [term_premium.rename("term_premium"),
+         zero_coupon_yield.rename("zero_coupon_yield")],
         axis=1,
         join="inner",
     ).dropna()
     frame = frame.loc[frame.index >= START_DATE]
-    frame["expectations"] = frame["ten_year_yield"] - frame["term_premium"]
+    frame["expectations"] = frame["zero_coupon_yield"] - frame["term_premium"]
     return frame[["term_premium", "expectations"]]
 
 
 def load(**kwargs) -> pd.DataFrame:
     """Fetch and calculate the Kim-Wright term premium since 1990."""
     term_premium = data.fetch(TERM_PREMIUM_SERIES, **kwargs)
-    ten_year_yield = data.fetch(TEN_YEAR_YIELD_SERIES, **kwargs)
-    return calculate(term_premium, ten_year_yield)
+    zero_coupon_yield = data.fetch(ZERO_COUPON_YIELD_SERIES, **kwargs)
+    return calculate(term_premium, zero_coupon_yield)
 
 
 def summary(history: pd.DataFrame) -> dict:

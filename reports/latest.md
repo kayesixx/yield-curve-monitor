@@ -1,13 +1,14 @@
 # Yield curve monitor: latest findings
 
-_Data as of 14 December 2026. Regenerate with `ycm run`._
+_Data as of 15 December 2026. Regenerate with `ycm run`._
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +14 bp | -8 | -10 | -45 | positive since Sep 2024 | 22nd |
-| 3m10y | +47 bp | -17 | -31 | +3 | positive since Oct 2025 | 22nd |
+| 2s10s | +17 bp | -1 | -10 | -45 | positive since Sep 2024 | 23rd |
+| 3m10y | +45 bp | -19 | -38 | -3 | positive since Oct 2025 | 21st |
+| ntfs | +28 bp | -33 | -57 | +47 | positive since Mar 2026 | 23rd |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 
@@ -37,9 +38,22 @@ _Data as of 14 December 2026. Regenerate with `ycm run`._
 | Jan 2020 | Mar 2020 | 13 | -20 bp | Mar 2020 | 1 | recession |
 | Oct 2022 | Oct 2025 | 621 | -189 bp | – | – | no recession |
 
+**ntfs** (daily data since 1981): 6 of 8 inversion episodes were followed by a recession within 36 months, calling 4 separate recessions; median warning 16 months (range 8–31). No recession missed.
+
+| Inverted from | to | Inverted days | Deepest | Recession began | Lead (months) | Outcome |
+|---|---|---|---|---|---|---|
+| May 1989 | Dec 1989 | 91 | -75 bp | Aug 1990 | 14 | recession |
+| Nov 1995 | Feb 1996 | 34 | -25 bp | – | – | no recession |
+| Aug 1998 | Dec 1998 | 55 | -42 bp | Apr 2001 | 31 | recession |
+| Aug 2000 | Mar 2001 | 150 | -130 bp | Apr 2001 | 8 | recession |
+| Jan 2006 | Mar 2006 | 15 | -16 bp | Jan 2008 | 24 | recession |
+| Jul 2006 | Mar 2008 | 364 | -109 bp | Jan 2008 | 18 | recession |
+| Dec 2018 | Sep 2020 | 223 | -89 bp | Mar 2020 | 14 | recession |
+| Oct 2022 | Mar 2026 | 807 | -256 bp | – | – | no recession |
+
 ### Recession model
 
-Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
+Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 walk-forward out of sample, and 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
 
 Peak real-time probability in the 2 years before each recession:
 

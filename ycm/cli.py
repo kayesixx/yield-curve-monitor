@@ -83,8 +83,12 @@ def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
     CHART_DIR.mkdir(exist_ok=True)
     usrec = monthly["usrec"]
     paths = [charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png")]
-    history = term_premium.load(offline=args.offline,
-                                max_age_hours=0 if args.refresh else 12)
+    history = None
+    try:
+        history = term_premium.load(offline=args.offline,
+                                    max_age_hours=0 if args.refresh else 12)
+    except Exception as exc:  # FRED returned 403 for THREEFYTP10 on 21 Dec 2026
+        log.warning("Term premium data unavailable (%s); skipping term premium chart", exc)
     if gilt_spreads is not None:
         paths.append(charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"))
     if japan_curve is None:
@@ -94,8 +98,9 @@ def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
             log.warning("Japan JGB data unavailable (%s); skipping JGB curve chart", exc)
     if japan_curve is not None:
         paths.append(charts.japan_curve(japan_curve, CHART_DIR / "japan_curve.png"))
+    if history is not None:
+        paths.append(charts.term_premium(history, usrec, CHART_DIR / "term_premium.png"))
     paths.extend([
-        charts.term_premium(history, usrec, CHART_DIR / "term_premium.png"),
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
                                      CHART_DIR / "recession_probability.png"),

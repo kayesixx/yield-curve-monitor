@@ -9,6 +9,7 @@ This Python project tracks US Treasury yields and recession signals, tests the h
 ## What it shows
 
 - US Treasury curves and the 2s10s and 3m10y spreads, plus a near-term forward spread.
+- Recent 1-week and 1-month 2s10s moves labelled as bull/bear steepeners or flatteners.
 - Recession probabilities from a probit model, alongside in-sample and walk-forward validation.
 - Historical inversion episodes and their lead times to NBER recessions.
 - UK 10y–5y and 20y–10y gilt slopes.

@@ -88,8 +88,8 @@ def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
 
 
 def cmd_report(args, loaded=None) -> int:
-    _, spreads, monthly = loaded or _load(args)
-    text = report.findings(spreads, _episodes(spreads, monthly),
+    curve, spreads, monthly = loaded or _load(args)
+    text = report.findings(curve, spreads, _episodes(spreads, monthly),
                            analysis.recession_model(monthly), monthly["usrec"])
     out = report.write(text)
     print(f"report: {out.relative_to(PROJECT_DIR)} (README findings updated)")

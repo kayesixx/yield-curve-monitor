@@ -120,6 +120,9 @@ python -m venv .venv
 .venv/bin/ycm run
 .venv/bin/ycm status --offline  # use cached data only
 .venv/bin/pytest                # tests use synthetic data; no network required
+.venv/bin/ycm fed-days        # Treasury moves around Fed decisions
+.venv/bin/ycm boe-days        # gilt moves around Bank Rate decisions
+.venv/bin/ycm term-premium    # Kim–Wright 10y term premium now
 ```
 
 Install the systemd user timer with `deploy/install-timer.sh` if you want scheduled runs; it is not required for local use.

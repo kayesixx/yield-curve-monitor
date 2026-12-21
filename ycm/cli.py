@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium
+from . import alerts, analysis, boe_days, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -214,6 +214,14 @@ def cmd_fed_days(args) -> int:
     return 0
 
 
+def cmd_boe_days(args) -> int:
+    bank_rate, gilts = boe_days.load(offline=args.offline)
+    changes = boe_days.calculate_boe_days(bank_rate, gilts)
+    for summary in boe_days.summarise(changes):
+        print(summary)
+    return 0
+
+
 def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--offline", action="store_true", help="use cached data only")
@@ -245,6 +253,8 @@ def main(argv=None) -> int:
     sub.add_parser("calls", help="score your logged calls once the actual number is out")
     sub.add_parser("fed-days", parents=[common],
                    help="Treasury yield moves around Fed rate decisions")
+    sub.add_parser("boe-days", parents=[common],
+                   help="UK gilt yield moves around Bank Rate decisions")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
@@ -253,7 +263,7 @@ def main(argv=None) -> int:
                "real": cmd_real,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
                "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls,
-               "fed-days": cmd_fed_days}[args.cmd]
+               "fed-days": cmd_fed_days, "boe-days": cmd_boe_days}[args.cmd]
     return handler(args)
 
 

@@ -1,13 +1,17 @@
 """Download and cache US Treasury yield and recession data from FRED.
 
-Every series is a free public CSV from the St. Louis Fed (no API key needed).
+Every series is a free public CSV from the St. Louis Fed. If a free FRED API
+key is set (env FRED_API_KEY or ~/.config/ycm/fred_key), the official API is
+used instead, which keeps working when the public CSV endpoint blocks scripts.
 Downloads are cached in ``data/`` so the tool still works offline and does not
 hit FRED more than it needs to.
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +24,11 @@ from pandas.tseries.holiday import USFederalHolidayCalendar
 log = logging.getLogger(__name__)
 
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
+FRED_API = (
+    "https://api.stlouisfed.org/fred/series/observations"
+    "?series_id={}&api_key={}&file_type=json"
+)
+KEY_FILE = Path.home() / ".config" / "ycm" / "fred_key"
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 STALE_AFTER_BUSINESS_DAYS = 4
@@ -66,9 +75,26 @@ def is_stale(observation_date: date, today: date | None = None) -> bool:
     return business_days_since(observation_date, today) > STALE_AFTER_BUSINESS_DAYS
 
 
+def api_key() -> str | None:
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if not key and KEY_FILE.exists():
+        key = KEY_FILE.read_text().strip()
+    return key or None
+
+
+def _api_to_csv(series_id: str, raw: bytes) -> bytes:
+    """Turn a FRED API JSON response into the same CSV the cache stores."""
+    obs = json.loads(raw)["observations"]
+    lines = [f"observation_date,{series_id}"]
+    lines += [f"{o['date']},{o['value']}" for o in obs]
+    return ("\n".join(lines) + "\n").encode()
+
+
 def _download(series_id: str, timeout: float = 60, attempts: int = 4) -> bytes:
+    key = api_key()
+    url = FRED_API.format(series_id, key) if key else FRED_CSV.format(series_id)
     # Python's default User-Agent: FRED's CDN stalls some custom agent strings.
-    req = urllib.request.Request(FRED_CSV.format(series_id))
+    req = urllib.request.Request(url)
     for attempt in range(1, attempts + 1):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -80,6 +106,8 @@ def _download(series_id: str, timeout: float = 60, attempts: int = 4) -> bytes:
             wait = 2 ** attempt
             log.info("FRED %s attempt %d failed (%s); retrying in %ds", series_id, attempt, exc, wait)
             time.sleep(wait)
+    if key:
+        raw = _api_to_csv(series_id, raw)
     head = raw[:200].decode("utf-8", "replace").lower()
     if series_id.lower() not in head:
         # FRED sometimes answers with an HTML error page; never cache that.

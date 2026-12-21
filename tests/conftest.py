@@ -8,3 +8,4 @@ def prohibit_network(monkeypatch):
 
     monkeypatch.setattr("ycm.preview._get", fail)
     monkeypatch.setattr("ycm.data._download", fail)
+    monkeypatch.setattr("ycm.japan._download", fail)

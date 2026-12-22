@@ -52,7 +52,7 @@ GLOSSARY = [
                   "between the actual number and consensus: the surprise."),
     ("Hawkish / dovish", "Hawkish: leaning towards higher rates to fight inflation. Dovish: leaning towards cuts."),
     ("Probit model", "A statistical model that turns one number (here the 3m10y spread) into a probability "
-                     "(here, of a US recession within 12 months)."),
+                     "(here, that the US will be in recession 12 months from now)."),
 ]
 
 CSS = """
@@ -112,11 +112,17 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
     prob = rt.iloc[-1]
     target = rt.index[-1] + pd.DateOffset(months=model.horizon)
     peak = rt.loc["2022":]
+    peak_month = peak.idxmax()
+    peak_target = peak_month + pd.DateOffset(months=model.horizon)
+    known = monthly["usrec"].dropna()
+    miss = f"Its recent peak was {peak.max():.0%}, reached in {peak_month:%B %Y} for {peak_target:%B %Y}"
+    if peak_target in known.index and not known.loc[peak_month:peak_target].any():
+        miss += "; no recession came"
+    miss += "."
     any_inv = any(st["inverted"] for st in states.values())
 
     tldr = [f"<b>US yield curve:</b> {'<span class=up>inverted</span>, a classic recession warning' if any_inv else 'the normal way round (not inverted)'}. "
-            f"The model puts the chance of a US recession by {target:%B %Y} at <b>{prob:.0%}</b> "
-            f"(it peaked at {peak.max():.0%} in {peak.idxmax():%B %Y})."]
+            f"The model puts the chance that the US is in recession in {target:%B %Y} at <b>{prob:.0%}</b>. {miss}"]
 
     cards = []
     for n, st in states.items():
@@ -131,7 +137,12 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
             f'{st["regime_since"]:%b %Y}. {_num(st["chg_1m_bp"], "{:+.0f}")}bp this month. '
             f'{ordinal(round(st["percentile"]))} percentile vs history.</div></div>')
     cards.append(f'<div class="stat"><div class="k">Recession odds</div><div class="v">{prob:.0%}</div>'
-                 f'<div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div>')
+                 f'<div class="s">Chance the US is in recession in {target:%b %Y}, from the 3m10y spread. The chance of one at '
+                 f'any point before then is at least as high.</div></div>')
+
+    leads = sorted({round(h["median_lead_months"]) for h in map(analysis.hit_rate, episodes.values())
+                    if h["median_lead_months"] is not None})
+    warning = f"{leads[0]} to {leads[-1]} months" if len(leads) > 1 else f"{leads[0]} months" if leads else "some months"
 
     last = curve.dropna(how="all").iloc[-1]
     yrow = "".join(f'<td class="n">{last[t]:.2f}%</td>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
@@ -166,8 +177,7 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
 <p class="muted">Data as of {as_of:%d %B %Y}. Source: FRED (St. Louis Fed), NBER recession dates.</p>
 <div class="card"><b>Why this matters.</b> Normally, lending to the US government for 10 years pays more than lending
 for 3 months. When that flips (the curve <i>inverts</i>), investors are betting the Fed will have to cut rates
-because the economy is heading for trouble. Inversions have come before almost every US recession since the 1970s,
-usually by about a year.</div>
+because the economy is heading for trouble. Most US recessions since the 1970s came after an inversion, typically {warning} later.</div>
 <div class="stats">{''.join(cards)}</div>
 <h3>Today's US yields</h3>
 <div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
@@ -193,8 +203,8 @@ tests forecasts made using only information available at the time. 0.5 is chance
 <h3>Every 2s10s inversion</h3>
 <div class="scroll"><table><tr><th>Inverted from</th><th>to</th><th class=n>Deepest</th><th>Recession began</th>
 <th class=n>Lead (months)</th><th>Outcome</th></tr>{eps_rows}</table></div>
-<p class="muted"><small>The 2022–24 inversion was the deepest in 40 years and has not (yet) been followed by a recession,
-the first big miss for this signal.</small></p>
+<p class="muted"><small>An inversion counts as a hit if a recession starts within 36 months. The 2022–24 inversion was
+the deepest since the early 1980s, and no recession came in that window.</small></p>
 """
     return body, tldr, f"{as_of:%d %b %Y}"
 
@@ -220,7 +230,7 @@ def uk_section(data: dict, gilt_curve: pd.DataFrame | None = None) -> tuple[str,
             hist = " → ".join(f"{v:.1f}" for _, v in s.points[-4:])
             read = "" if n == "CPI headline" else _arrow(preview.signal(s, 1))
             out.append(f"<tr><td><b>{e(n)}</b><span class=why>{e(WHY[n])}</span></td>"
-                       f"<td class=n>{s.last:.1f}%<span class=why>{e(s.points[-1][0])}</span></td>"
+                       f"<td class=n>{s.last:.1f}%<span class=why>{e(preview.period(s))}</span></td>"
                        f"<td class=n>{hist}</td><td class=n>{_num(s.change(1))}</td><td>{read}</td></tr>")
         return "".join(out)
 
@@ -247,7 +257,7 @@ def uk_section(data: dict, gilt_curve: pd.DataFrame | None = None) -> tuple[str,
             "more clues point to <b>rising</b> inflation" if ups > downs else "the clues are <b>evenly split</b>")
     tldr = []
     if cpi:
-        tldr.append(f"<b>UK inflation</b> is {cpi.last:.1f}% ({cpi.points[-1][0]}), vs the Bank of England's 2% target. "
+        tldr.append(f"<b>UK inflation</b> is {cpi.last:.1f}% ({preview.period(cpi)}), vs the Bank of England's 2% target. "
                     f"Of the clues below, {downs} point down and {ups} point up: {lean}.")
     if dates:
         tldr.append("<b>Coming up:</b> " + "; ".join(f"{a} on {b.split(',')[0]}" for a, b, _ in dates) + ".")
@@ -294,7 +304,8 @@ interest rates to fall as the economy weakens.</p>
 3-month Treasury spread. Values below zero are inverted.</figcaption></figure>
 {''.join(gilt_regimes)}
 <div class="card"><b>Tally:</b> {downs} clues point to less inflation, {ups} to more. {lean[0].upper() + lean[1:]}.
-Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
+Gilt yields are left out of the tally: they mostly follow what traders expect Bank Rate to do, but also move with the
+ extra return investors want for lending for longer.</div>
 {err_html}
 """
     return body, tldr

@@ -19,6 +19,9 @@ from .formatting import ordinal
 
 OUT = PROJECT_DIR / "docs" / "index.html"
 REPO = "https://github.com/kayesixx/yield-curve-monitor"
+SITE = "https://kayesixx.github.io/yield-curve-monitor/"
+DESCRIPTION = ("A Python project that rebuilds itself every trading day: a tested US recession model, "
+               "a UK inflation checklist, and bond yields for the US, UK and Japan.")
 
 e = html.escape
 
@@ -80,6 +83,7 @@ td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
 .why{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
 .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
 .scroll{overflow-x:auto}
+details{margin:14px 0}summary{cursor:pointer;color:var(--accent);font-weight:600}
 .decision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
 figure{margin:18px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
 figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
@@ -138,7 +142,7 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
             f'{ordinal(round(st["percentile"]))} percentile vs history.</div></div>')
     cards.append(f'<div class="stat"><div class="k">Recession odds</div><div class="v">{prob:.0%}</div>'
                  f'<div class="s">Chance the US is in recession in {target:%b %Y}, from the 3m10y spread. The chance of one at '
-                 f'any point before then is at least as high.</div></div>')
+                 f'any point by then is at least as high.</div></div>')
 
     leads = sorted({round(h["median_lead_months"]) for h in map(analysis.hit_rate, episodes.values())
                     if h["median_lead_months"] is not None})
@@ -219,7 +223,7 @@ def uk_section(data: dict, gilt_curve: pd.DataFrame | None = None) -> tuple[str,
     if cpi and cpi.next_release:
         dates.append(("CPI inflation", cpi.next_release + ", 07:00", "The month's inflation figure"))
     if mpc:
-        dates.append(("Bank of England decision", f"{mpc:%d %B %Y}, 12:00", "Interest rate decision"))
+        dates.append(("Bank of England decision", f"{mpc.day} {mpc:%B %Y}, 12:00", "Interest rate decision"))
     date_rows = "".join(f"<tr><td>{e(a)}</td><td>{e(b)}</td><td class=muted>{e(c)}</td></tr>" for a, b, c in dates)
 
     def ons_rows(names):
@@ -311,6 +315,30 @@ Gilt yields are left out of the tally: they mostly follow what traders expect Ba
     return body, tldr
 
 
+def _decision_verdict(results: pd.DataFrame | None, bank: str, tenors: tuple[str, ...],
+                      what: str) -> str:
+    """The answer first: one row per tenor, then a plain-English reading of it."""
+    overall = {} if results is None else results.attrs.get("overall") or {}
+    found = [(t, r) for t in tenors if (r := overall.get(t))]
+    if not found:
+        return ""
+    rows = "".join(
+        f"<tr><td><b>{e(t)}</b></td><td class=n>{r['mean']:.1f}bp</td>"
+        f"<td class=n>{r['ordinary_mean']:.1f}bp</td><td class=n>{e(significance.p_text(r['pvalue']))}</td></tr>" for t, r in found)
+    clear = [t for t, r in found if r["pvalue"] < 0.01]
+    weak = [t for t, r in found if 0.01 <= r["pvalue"] < 0.05]
+    reading = (f"<b>Yes for the {' and '.join(clear)}:</b> bigger moves than on nearby ordinary days, more than "
+               "chance easily explains." if clear else "" if weak else "<b>No clear sign</b> of bigger moves than on nearby ordinary days.")
+    if weak:
+        reading += f" Weaker evidence for the {' and '.join(weak)}."
+    hikes = results.loc[results["move_bp"] > 0, f"{tenors[0]}_change_bp"].dropna()
+    fell = (f" The {e(tenors[0])} yield <b>fell</b> on {int((hikes < 0).sum())} of {len(hikes)} rises in rates: "
+            "expected rises are usually in the price before the day." if len(hikes) and (hikes < 0).any() else "")
+    return (f'<div class="card"><h3>{e(bank)}: {len(results)} {what}, since {results["date"].min():%b %Y}</h3>'
+            '<div class="scroll"><table><tr><th>Yield</th><th class=n>Average move</th>'
+            f'<th class=n>Nearby ordinary day</th><th class=n>p-value</th></tr>{rows}</table></div><p>{reading}{fell}</p></div>')
+
+
 def decision_days_section(fed_results: pd.DataFrame | None,
                           boe_results: pd.DataFrame | None) -> str:
     def table(results: pd.DataFrame | None, title: str, tenors: tuple[str, ...],
@@ -341,14 +369,39 @@ def decision_days_section(fed_results: pd.DataFrame | None,
         )
 
     return f"""
-<h2 id="decisions">Central-bank decision days</h2>
-<p class="muted">Each move is compared with a two-sided null made by 10,000 resamples of ordinary
-business-day moves in the same tenor since the first decision in the data; n is the number of ordinary daily moves. Many tests are being
-run, so a few low p-values are expected by chance.</p>
+<h2 id="decisions">3. Do yields move more on central-bank decision days?</h2>
+<p class="muted">Average size of the move, up or down, from the close before to the close on the day.</p>
+{_decision_verdict(fed_results, "Federal Reserve", ("2y", "10y"), "rate changes")}
+{_decision_verdict(boe_results, "Bank of England", ("5y", "10y", "20y"), "decisions (rate changes, plus every meeting from 2020)")}
+<p class="muted"><small>Decisions bunch in jumpy periods such as 2008 and 2022–23, so each one is compared only with
+ordinary days up to 60 trading days either side. The p-value is how often 10,000 random picks of those days average a move
+at least as big. Meetings not counted above are treated as ordinary days, and closing yields include any other news that
+day.</small></p>
+<details><summary>Every decision, with its own test</summary>
+<p class="muted">Each move is compared with 10,000 resamples of ordinary business-day moves in the same tenor since the
+first decision listed; n is the number of ordinary daily moves. Many tests are being run, so a few low p-values are
+expected by chance.</p>
 <div class="decision-grid">
 {table(fed_results, "Federal Reserve", ("2y", "10y"), "Fed", "date")}
 {table(boe_results, "Bank of England", ("5y", "10y", "20y"), "Bank Rate", "date")}
-</div>
+</div></details>
+"""
+
+
+def about_section(model: analysis.RecessionModel | None, episodes: dict) -> str:
+    """What was built and how well it holds up, for a reader with one minute."""
+    if model is None:
+        return ""
+    judged = analysis.hit_rate(episodes["3m10y"])
+    return f"""
+<div class="card"><b>How it was tested</b><ul>
+<li><b>Question:</b> does the gap between 10-year and 3-month US yields warn of a recession a year ahead?</li>
+<li><b>Test:</b> a one-variable probit model, refitted year by year on only what had already happened by then.</li>
+<li><b>Result:</b> it ranks recession months above calm ones {model.auc_walk_forward:.0%} of the time on data it had not
+seen, against {model.auc_insample:.0%} on data it had and 50% for guessing. {judged['followed_by_recession']} of {judged['judged']}
+inversions of that gap were followed by a recession within 36 months.</li>
+<li><b>Limits:</b> few recessions to learn from, one input, and it gave high odds for 2024, when no recession came.
+<a href="{REPO}/blob/main/docs/method.md">Full method</a> · <a href="{REPO}">Code and tests</a></li></ul></div>
 """
 
 
@@ -362,7 +415,7 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
     finding = (f"Japan's current 10y-2y JGB slope is <b>{current:+.0f}bp</b>, at the "
                f"<b>{ordinal(round(percentile))} percentile</b> since 2000.")
     body = f"""
-<h2 id="japan">3. Japan: JGB curve</h2>
+<h2 id="japan">4. Japan: JGB curve</h2>
 <p class="muted">Daily 2-year, 10-year and 30-year Japanese government bond yields. Source: Japan Ministry of Finance.</p>
 <figure><img src="japan_curve.png" alt="Japanese government bond yields at 2, 10, and 30 years since 2000">
 <figcaption>The 2-year, 10-year and 30-year JGB yields over time.</figcaption></figure>
@@ -373,7 +426,7 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
 
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
            as_of: date, stale: bool = False,
-           japan: tuple[str, str] | None = None, decisions: str = "") -> str:
+           japan: tuple[str, str] | None = None, decisions: str = "", about: str = "") -> str:
     now = datetime.now(timezone.utc)
     tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
@@ -382,15 +435,19 @@ def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | No
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Macro Monitor: US, UK and Japan yields</title>
-<meta name="description" content="Daily US yield-curve recession signal, UK inflation preview and Japan JGB curve.">
+<meta name="description" content="{DESCRIPTION}">
+<link rel="canonical" href="{SITE}"><meta property="og:type" content="website"><meta property="og:url" content="{SITE}">
+<meta property="og:title" content="Macro Monitor: US, UK and Japan yields"><meta property="og:description" content="{DESCRIPTION}">
+<meta property="og:image" content="{SITE}recession_probability.png"><meta name="twitter:card" content="summary_large_image">
 <style>{CSS}</style></head><body><main>
 <h1>Macro Monitor</h1>
-<p class="muted">US and Japan yield curves, plus a UK inflation preview, explained in plain English.</p>
+<p>{DESCRIPTION}</p>
 <p class="muted">Data as of {as_of:%d %B %Y} · built {now:%d %b %Y, %H:%M UTC}</p>
 {stale_banner}
 <nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#decisions">Decision days</a><a href="#japan">Japan JGB curve</a>
 <a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
 <div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
+{about}
 {us[0] if us else '<p class=muted>US data unavailable today.</p>'}
 {uk[0] if uk else '<p class=muted>UK data unavailable today.</p>'}
 {decisions}
@@ -424,6 +481,7 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
             japan = None
     out.parent.mkdir(exist_ok=True)
     decisions = decision_days_section(fed_decisions, boe_decisions)
-    out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions))
+    out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions,
+                          about_section(model, episodes)))
     (out.parent / ".nojekyll").touch()
     return out

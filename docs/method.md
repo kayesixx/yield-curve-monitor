@@ -100,6 +100,12 @@ UK 20y−10y slope_t = 100 × (20-year gilt yield_t − 10-year gilt yield_t)
 
 These values are in basis points. The chart compares the two UK slopes with the US 3m10y Treasury spread; it is not part of the probit model.
 
+## Central-bank decision days
+
+For each decision, the move is the close on the day minus the previous close. The test compares the average absolute move with ordinary days up to 60 trading days either side of each decision, because decisions bunch in volatile spells and a whole-history comparison would overstate the effect. The p-value is the share of 10,000 draws, each picking one nearby ordinary day per decision, whose average is at least as large.
+
+The Fed list contains rate changes only, so its other meetings count as ordinary days; the same is true of Bank of England holds before 2020. Closing yields also reflect any other news that day.
+
 ## Data handling and limitations
 
 FRED series are fetched as CSV and cached locally. By default a cache younger than 12 hours is reused; when a refresh fails, an available cache is used instead. The daily curve freshness check is based on US business days. UK sources are fetched independently, so unavailable UK data does not prevent the US charts and site from being built.

@@ -6,5 +6,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/yield-curve-monitor
+# Pick up merged pull requests first, or the push after the run is rejected.
+ExecStartPre=-/usr/bin/git pull --ff-only -q
 ExecStart=%h/yield-curve-monitor/.venv/bin/ycm run --refresh
 ExecStartPost=%h/yield-curve-monitor/deploy/publish.sh

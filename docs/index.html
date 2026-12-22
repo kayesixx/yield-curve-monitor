@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Macro Monitor: US yield curve and UK inflation</title>
-<meta name="description" content="Daily US yield-curve recession signal and UK inflation release preview, in plain English.">
+<title>Macro Monitor: US, UK and Japan yields</title>
+<meta name="description" content="Daily US yield-curve recession signal, UK inflation preview and Japan JGB curve.">
 <style>
 :root{--bg:#fbfaf7;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e6e3dc;--up:#b4532a;--down:#2f7a55;
 --accent:#2b5c8a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -36,21 +36,26 @@ footer{margin-top:50px;font-size:.85rem;color:var(--muted)}
 padding:10px 14px;margin:12px 0;font-weight:600}
 </style></head><body><main>
 <h1>Macro Monitor</h1>
-<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.</p>
-<p class="muted">Data as of 17 December 2026 · built 21 Dec 2026, 14:24 UTC</p>
+<p class="muted">US and Japan yield curves, plus a UK inflation preview, explained in plain English.</p>
+<p class="muted">Data as of 18 December 2026 · built 22 Dec 2026, 03:03 UTC</p>
 
-<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#glossary">Glossary</a><a href="https://github.com/kayesixx/yield-curve-monitor">Code</a></nav>
-<div class="card tldr"><b>The 30-second version</b><ul><li><b>US yield curve:</b> the normal way round (not inverted). The model puts the chance of a US recession by November 2027 at <b>12%</b> (it peaked at 73% in May 2023).</li><li><b>UK inflation</b> is 3.6% (2026 Nov), vs the Bank of England's 2% target. Of the clues below, 4 point down and 2 point up: more clues point to <b>easing</b> inflation.</li><li><b>Coming up:</b> Labour market on 19 January 2027; CPI inflation on 20 January 2027.</li></ul></div>
+<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#japan">Japan JGB curve</a>
+<a href="#glossary">Glossary</a><a href="https://github.com/kayesixx/yield-curve-monitor">Code</a></nav>
+<div class="card tldr"><b>The 30-second version</b><ul><li><b>US yield curve:</b> the normal way round (not inverted). The model puts the chance of a US recession by November 2027 at <b>12%</b> (it peaked at 73% in May 2023).</li><li><b>UK inflation</b> is 3.6% (2026 Nov), vs the Bank of England's 2% target. Of the clues below, 4 point down and 2 point up: more clues point to <b>easing</b> inflation.</li><li><b>Coming up:</b> Labour market on 19 January 2027; CPI inflation on 20 January 2027.</li><li>Japan's current 10y-2y JGB slope is <b>+87bp</b>, at the <b>61st percentile</b> since 2000.</li></ul></div>
 
 <h2 id="us">1. US yield curve: is a recession coming?</h2>
-<p class="muted">Data as of 17 December 2026. Source: FRED (St. Louis Fed), NBER recession dates.</p>
+<p class="muted">Data as of 18 December 2026. Source: FRED (St. Louis Fed), NBER recession dates.</p>
 <div class="card"><b>Why this matters.</b> Normally, lending to the US government for 10 years pays more than lending
 for 3 months. When that flips (the curve <i>inverts</i>), investors are betting the Fed will have to cut rates
 because the economy is heading for trouble. Inversions have come before almost every US recession since the 1970s,
 usually by about a year.</div>
-<div class="stats"><div class="stat"><div class="k">2s10s spread</div><div class="v">+18bp</div><div class="s">10-year minus 2-year yield. Positive since Sep 2024. -12bp this month. 24th percentile vs history.</div></div><div class="stat"><div class="k">3m10y spread</div><div class="v">+59bp</div><div class="s">10-year minus 3-month yield. Positive since Oct 2025. -18bp this month. 26th percentile vs history.</div></div><div class="stat"><div class="k">ntfs spread</div><div class="v">+51bp</div><div class="s">18-month forward 3-month rate minus current 3-month yield. Positive since Mar 2026. -21bp this month. 32nd percentile vs history.</div></div><div class="stat"><div class="k">Recession odds</div><div class="v">12%</div><div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div></div>
+<div class="stats"><div class="stat"><div class="k">2s10s spread</div><div class="v">+17bp</div><div class="s">10-year minus 2-year yield. Positive since Sep 2024. -10bp this month. 24th percentile vs history.</div></div><div class="stat"><div class="k">3m10y spread</div><div class="v">+56bp</div><div class="s">10-year minus 3-month yield. Positive since Oct 2025. -17bp this month. 25th percentile vs history.</div></div><div class="stat"><div class="k">ntfs spread</div><div class="v">+48bp</div><div class="s">18-month forward 3-month rate minus current 3-month yield. Positive since Mar 2026. -21bp this month. 31st percentile vs history.</div></div><div class="stat"><div class="k">Recession odds</div><div class="v">12%</div><div class="s">Chance of a US recession within 12 months, from the 3m10y spread.</div></div></div>
 <h3>Today's US yields</h3>
-<div class="scroll"><table><tr><th class="n">3m</th><th class="n">2y</th><th class="n">5y</th><th class="n">10y</th><th class="n">30y</th></tr><tr><td class="n">4.40%</td><td class="n">4.81%</td><td class="n">4.82%</td><td class="n">4.99%</td><td class="n">5.38%</td></tr></table></div>
+<div class="scroll"><table><tr><th class="n">3m</th><th class="n">2y</th><th class="n">5y</th><th class="n">10y</th><th class="n">30y</th></tr><tr><td class="n">4.42%</td><td class="n">4.81%</td><td class="n">4.82%</td><td class="n">4.98%</td><td class="n">5.37%</td></tr></table></div>
+<h3>Recent 2s10s curve moves</h3>
+<p><b>Past week: bear steepener</b>: 2y +7 bp, 10y +10 bp, 2s10s +3 bp</p>
+<p><b>Past month: bull flattener</b>: 2y +1 bp, 10y −9 bp, 2s10s −10 bp</p>
+<p class="muted"><small>Bull/bear describes whether yields fell/rose on average; steepener/flattener describes whether the 2s10s spread widened/narrowed.</small></p>
 <figure><img src="spread_history.png" alt="Spread history with recessions shaded">
 <figcaption>The 2s10s, 3m10y and near-term forward spreads. Grey bands are recessions. Look for a line dipping below zero
 before each band.</figcaption></figure>
@@ -89,7 +94,7 @@ Investing.com's economic calendar), decide whether the clues point above or belo
 <th class=n>1m change</th><th>Pushes CPI</th></tr><tr><td><b>Pay growth (regular, 3m y/y)</b><span class=why>How fast wages are rising, without bonuses. Fast pay growth feeds services inflation.</span></td><td class=n>3.4%<span class=why>2026 Oct</span></td><td class=n>3.6 → 3.7 → 3.6 → 3.4</td><td class=n>-0.2</td><td><span class="down">↓ less inflation</span></td></tr><tr><td><b>Pay growth (total, 3m y/y)</b><span class=why>Wages including bonuses.</span></td><td class=n>3.3%<span class=why>2026 Oct</span></td><td class=n>3.9 → 3.8 → 3.7 → 3.3</td><td class=n>-0.4</td><td><span class="down">↓ less inflation</span></td></tr><tr><td><b>Unemployment rate</b><span class=why>Share of people looking for work. Low unemployment means workers can push for higher pay.</span></td><td class=n>4.7%<span class=why>2026 Sep</span></td><td class=n>4.9 → 4.7 → 4.6 → 4.7</td><td class=n>+0.1</td><td><span class="down">↓ less inflation</span></td></tr></table></div>
 <h3>Markets</h3>
 <div class="scroll"><table><tr><th>Market</th><th class=n>Latest</th><th class=n>1 week</th><th class=n>1 month</th>
-<th>Pushes CPI</th></tr><tr><td><b>Bank Rate</b><span class=why>The Bank of England&#x27;s interest rate. Everything else in UK borrowing keys off it.</span></td><td class=n>4.00%</td><td class=n>+0bp</td><td class=n>+0bp</td><td></td></tr><tr><td><b>Gilt 5y</b><span class=why>Interest rate on 5-year UK government debt. Falls when traders expect rate cuts.</span></td><td class=n>4.65%</td><td class=n>-12bp</td><td class=n>-27bp</td><td></td></tr><tr><td><b>Gilt 10y</b><span class=why>Interest rate on 10-year UK government debt. Also carries the &#x27;fiscal premium&#x27; when the budget worries people.</span></td><td class=n>5.04%</td><td class=n>-5bp</td><td class=n>-25bp</td><td></td></tr><tr><td><b>Gilt 20y</b><span class=why>Long-term UK borrowing cost. Most sensitive to worries about government debt.</span></td><td class=n>5.61%</td><td class=n>+2bp</td><td class=n>-17bp</td><td></td></tr><tr><td><b>GBP/USD</b><span class=why>Dollars per pound. A weaker pound makes imports (oil, electronics) dearer, which pushes inflation up.</span></td><td class=n>1.2790</td><td class=n>-1.0%</td><td class=n>-2.3%</td><td><span class="up">↑ more inflation</span></td></tr><tr><td><b>Brent ($)</b><span class=why>Oil price per barrel. Cheaper oil means cheaper fuel and transport, which pulls inflation down.</span></td><td class=n>$88.75</td><td class=n>+4.7%</td><td class=n>-3.5%</td><td><span class="down">↓ less inflation</span></td></tr></table></div>
+<th>Pushes CPI</th></tr><tr><td><b>Bank Rate</b><span class=why>The Bank of England&#x27;s interest rate. Everything else in UK borrowing keys off it.</span></td><td class=n>4.00%</td><td class=n>+0bp</td><td class=n>+0bp</td><td></td></tr><tr><td><b>Gilt 5y</b><span class=why>Interest rate on 5-year UK government debt. Falls when traders expect rate cuts.</span></td><td class=n>4.65%</td><td class=n>-12bp</td><td class=n>-27bp</td><td></td></tr><tr><td><b>Gilt 10y</b><span class=why>Interest rate on 10-year UK government debt. Also carries the &#x27;fiscal premium&#x27; when the budget worries people.</span></td><td class=n>5.04%</td><td class=n>-5bp</td><td class=n>-25bp</td><td></td></tr><tr><td><b>Gilt 20y</b><span class=why>Long-term UK borrowing cost. Most sensitive to worries about government debt.</span></td><td class=n>5.61%</td><td class=n>+2bp</td><td class=n>-17bp</td><td></td></tr><tr><td><b>GBP/USD</b><span class=why>Dollars per pound. A weaker pound makes imports (oil, electronics) dearer, which pushes inflation up.</span></td><td class=n>1.2755</td><td class=n>-0.7%</td><td class=n>-2.6%</td><td><span class="up">↑ more inflation</span></td></tr><tr><td><b>Brent ($)</b><span class=why>Oil price per barrel. Cheaper oil means cheaper fuel and transport, which pulls inflation down.</span></td><td class=n>$88.57</td><td class=n>+6.5%</td><td class=n>-4.3%</td><td><span class="down">↓ less inflation</span></td></tr></table></div>
 <h3>UK gilt yield curve</h3>
 <p>A negative gilt slope means longer-term yields are below shorter-term yields, often because investors expect
 interest rates to fall as the economy weakens.</p>
@@ -100,7 +105,14 @@ interest rates to fall as the economy weakens.</p>
 Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
 
 
+
+<h2 id="japan">3. Japan: JGB curve</h2>
+<p class="muted">Daily 2-year, 10-year and 30-year Japanese government bond yields. Source: Japan Ministry of Finance.</p>
+<figure><img src="japan_curve.png" alt="Japanese government bond yields at 2, 10, and 30 years since 2000">
+<figcaption>The 2-year, 10-year and 30-year JGB yields over time.</figcaption></figure>
+<p>Japan's current 10y-2y JGB slope is <b>+87bp</b>, at the <b>61st percentile</b> since 2000.</p>
+
 <h2 id="glossary">Glossary</h2><div class="card"><dl><dt>Yield</dt><dd>The interest rate you earn for lending to a government by buying its bonds.</dd><dt>Basis point (bp)</dt><dd>0.01 percentage points. 25bp is a quarter of a percent.</dd><dt>Yield curve</dt><dd>Yields on government debt plotted from short loans (3 months) to long ones (30 years). Normally it slopes up: lending for longer pays more.</dd><dt>Spread</dt><dd>The gap between two yields. 2s10s is the 10-year yield minus the 2-year yield.</dd><dt>Inversion</dt><dd>When short-term yields are above long-term ones (spread below zero). Markets are betting rates will have to fall, usually because the economy is expected to weaken.</dd><dt>Gilt</dt><dd>A UK government bond.</dd><dt>CPI</dt><dd>Consumer Prices Index: the official UK inflation measure, published by the ONS.</dd><dt>Consensus</dt><dd>The average forecast from economists before a release. Markets only move on the gap between the actual number and consensus: the surprise.</dd><dt>Hawkish / dovish</dt><dd>Hawkish: leaning towards higher rates to fight inflation. Dovish: leaning towards cuts.</dd><dt>Probit model</dt><dd>A statistical model that turns one number (here the 3m10y spread) into a probability (here, of a US recession within 12 months).</dd></dl></div>
 <footer>Built by <code>ycm site</code> from <a href="https://github.com/kayesixx/yield-curve-monitor">kayesixx/yield-curve-monitor</a>.
-For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, Yahoo Finance.</footer>
+For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, MOF Japan, Yahoo Finance.</footer>
 </main></body></html>

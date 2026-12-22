@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis
+from . import analysis, boe_days
 from .data import PROJECT_DIR
 from .formatting import ordinal
 
@@ -25,7 +25,8 @@ def _md_table(rows: list[list], header: list[str]) -> str:
 
 
 def findings(curve: pd.DataFrame, spreads: pd.DataFrame, episodes: dict[str, list[analysis.Episode]],
-             model: analysis.RecessionModel, usrec: pd.Series) -> str:
+             model: analysis.RecessionModel, usrec: pd.Series,
+             gilt_curve: pd.DataFrame | None = None) -> str:
     lines = []
     states = {n: analysis.current_state(spreads[n]) for n in spreads.columns}
     as_of = max(st["date"] for st in states.values())
@@ -39,6 +40,23 @@ def findings(curve: pd.DataFrame, spreads: pd.DataFrame, episodes: dict[str, lis
         lines.append(f"**{move['label']}**: 2y {move['d_short_bp']:+.0f} bp, "
                      f"10y {move['d_long_bp']:+.0f} bp, "
                      f"2s10s {move['d_spread_bp']:+.0f} bp.\n")
+
+    lines.append("### UK gilt curve moves\n")
+    if gilt_curve is None:
+        lines.append("UK gilt curve data is unavailable.\n")
+    else:
+        for days, period in ((5, "past week"), (21, "past month")):
+            gilt_move, short = boe_days.gilt_regime(gilt_curve, days)
+            if gilt_move is None:
+                lines.append(f"**UK gilts: {period}:** not enough data.\n")
+            else:
+                short_label = "2s10s" if short == "2y" else "5s10s (shortest available)"
+                lines.append(
+                    f"**UK gilts: {period} — {short_label}, {gilt_move['label']}**: "
+                    f"{short} {gilt_move['d_short_bp']:+.0f} bp, "
+                    f"10y {gilt_move['d_long_bp']:+.0f} bp, "
+                    f"spread {gilt_move['d_spread_bp']:+.0f} bp.\n"
+                )
 
     lines.append("### Where the curve is now\n")
     rows = []

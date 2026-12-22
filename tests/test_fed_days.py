@@ -62,7 +62,10 @@ def test_markdown_report_includes_summary_line():
 
     report = markdown_report(calculate_fed_days(target_upper, yields))
 
-    assert "| 2024-01-03 | 2024-01-04 | +25.0 | 2024-01-02 | 2024-01-03 | +10.0 | +5.0 | -5.0 |" in report
+    assert "| 2024-01-03 | 2024-01-04 | +25.0 | 2024-01-02 | 2024-01-03 | +10.0 |" in report
+    assert "2y percentile" in report
+    assert "10y p-value" in report
+    assert "10,000 resamples of ordinary business-day moves" in report
     assert "Window is announcement-day close versus the prior close" in report
     assert "Average yield moves — hikes: 2y +10.0 bp, 2s10s -5.0 bp; cuts: no decisions." in report
 
@@ -83,5 +86,7 @@ def test_fed_days_cli_writes_markdown(tmp_path, monkeypatch, capsys):
     assert cli.main(["fed-days", "--offline"]) == 0
 
     output = tmp_path / "docs" / "fed_days.md"
+    stdout = capsys.readouterr().out
     assert "2024-01-03" in output.read_text(encoding="utf-8")
-    assert "report: docs/fed_days.md" in capsys.readouterr().out
+    assert "2y_pvalue" in stdout
+    assert "report: docs/fed_days.md" in stdout

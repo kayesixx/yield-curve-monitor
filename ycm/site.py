@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, preview
+from . import analysis, boe_days, preview, significance
 from .data import PROJECT_DIR, is_stale
 from .formatting import ordinal
 
@@ -80,6 +80,7 @@ td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
 .why{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
 .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
 .scroll{overflow-x:auto}
+.decision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 figure{margin:18px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
 figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
 .dates td:first-child{font-weight:600}
@@ -198,7 +199,7 @@ the first big miss for this signal.</small></p>
     return body, tldr, f"{as_of:%d %b %Y}"
 
 
-def uk_section(data: dict) -> tuple[str, list[str]]:
+def uk_section(data: dict, gilt_curve: pd.DataFrame | None = None) -> tuple[str, list[str]]:
     S = {k: v for k, v in data.items() if isinstance(v, preview.Series)}
     cpi, jobs = S.get("CPI headline"), S.get("Unemployment rate")
     mpc = next((d for d in preview.MPC_DATES if d >= datetime.now().date()), None)
@@ -253,6 +254,20 @@ def uk_section(data: dict) -> tuple[str, list[str]]:
     errs = data.get("_errors") or []
     err_html = "".join(f"<p class=muted><small>Source unavailable today: {e(x)}</small></p>" for x in errs)
 
+    gilt_regimes = []
+    if gilt_curve is not None:
+        for days, period in ((5, "past week"), (21, "past month")):
+            move, short = boe_days.gilt_regime(gilt_curve, days)
+            if move is None:
+                gilt_regimes.append(f"<p><b>UK gilts: {period}:</b> not enough data</p>")
+            else:
+                short_label = "2s10s" if short == "2y" else "5s10s (shortest available)"
+                gilt_regimes.append(
+                    f"<p><b>UK gilts: {period} — {short_label}, {e(move['label'])}</b>: "
+                    f"{short} {move['d_short_bp']:+.0f} bp, 10y {move['d_long_bp']:+.0f} bp, "
+                    f"spread {move['d_spread_bp']:+.0f} bp</p>"
+                )
+
     body = f"""
 <h2 id="uk">2. UK release preview: where is inflation heading?</h2>
 <p class="muted">Sources: ONS (inflation, wages, jobs), Bank of England (Bank Rate, gilt yields), Yahoo Finance (pound, oil).</p>
@@ -277,11 +292,53 @@ interest rates to fall as the economy weakens.</p>
 <figure><img src="gilt_slope.png" alt="UK gilt and US Treasury yield-curve slopes since 2000">
 <figcaption>UK 10-year minus 5-year and 20-year minus 10-year gilt yields, compared with the US 10-year minus
 3-month Treasury spread. Values below zero are inverted.</figcaption></figure>
+{''.join(gilt_regimes)}
 <div class="card"><b>Tally:</b> {downs} clues point to less inflation, {ups} to more. {lean[0].upper() + lean[1:]}.
 Falling gilt yields mean traders expect rates to peak soon; rising ones mean they expect more hikes.</div>
 {err_html}
 """
     return body, tldr
+
+
+def decision_days_section(fed_results: pd.DataFrame | None,
+                          boe_results: pd.DataFrame | None) -> str:
+    def table(results: pd.DataFrame | None, title: str, tenors: tuple[str, ...],
+              rate_label: str, date_column: str) -> str:
+        if results is None:
+            return f'<div class="card"><h3>{title}</h3><p class="muted">Data unavailable.</p></div>'
+        heads = "".join(f'<th class=n>{e(tenor)}</th>' for tenor in tenors)
+        rows = []
+        for _, row in results.iterrows():
+            yields = []
+            for tenor in tenors:
+                change = row[f"{tenor}_change_bp"]
+                test = significance.format_test(
+                    row[f"{tenor}_percentile"], row[f"{tenor}_pvalue"], row[f"{tenor}_n"]
+                )
+                yields.append(
+                    f'<td class=n>{change:+.1f}bp<span class=why>{e(test)}</span></td>'
+                )
+            rows.append(
+                f"<tr><td>{pd.Timestamp(row[date_column]):%Y-%m-%d}</td>"
+                f'<td class=n>{row["move_bp"]:+.1f}bp {e(rate_label)}</td>'
+                + "".join(yields) + "</tr>"
+            )
+        return (
+            f'<div class="card"><h3>{e(title)}</h3><div class="scroll"><table><tr>'
+            f"<th>Date</th><th class=n>Policy move</th>{heads}</tr>{''.join(rows)}"
+            "</table></div></div>"
+        )
+
+    return f"""
+<h2 id="decisions">Central-bank decision days</h2>
+<p class="muted">Each move is compared with a two-sided null made by 10,000 resamples of ordinary
+business-day moves in the same tenor; n is the number of ordinary daily moves. Many tests are being
+run, so a few low p-values are expected by chance.</p>
+<div class="decision-grid">
+{table(fed_results, "Federal Reserve", ("2y", "10y"), "Fed", "date")}
+{table(boe_results, "Bank of England", ("5y", "10y", "20y"), "Bank Rate", "date")}
+</div>
+"""
 
 
 def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
@@ -305,7 +362,7 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
 
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
            as_of: date, stale: bool = False,
-           japan: tuple[str, str] | None = None) -> str:
+           japan: tuple[str, str] | None = None, decisions: str = "") -> str:
     now = datetime.now(timezone.utc)
     tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
@@ -320,11 +377,12 @@ def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | No
 <p class="muted">US and Japan yield curves, plus a UK inflation preview, explained in plain English.</p>
 <p class="muted">Data as of {as_of:%d %B %Y} · built {now:%d %b %Y, %H:%M UTC}</p>
 {stale_banner}
-<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#japan">Japan JGB curve</a>
+<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#decisions">Decision days</a><a href="#japan">Japan JGB curve</a>
 <a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
 <div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
 {us[0] if us else '<p class=muted>US data unavailable today.</p>'}
 {uk[0] if uk else '<p class=muted>UK data unavailable today.</p>'}
+{decisions}
 {japan[0] if japan else '<p class=muted>Japan JGB data unavailable today.</p>'}
 <h2 id="glossary">Glossary</h2><div class="card"><dl>{gloss}</dl></div>
 <footer>Built by <code>ycm site</code> from <a href="{REPO}">kayesixx/yield-curve-monitor</a>.
@@ -334,11 +392,14 @@ For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, MOF
 
 
 def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
-          japan_curve: pd.DataFrame | None = None) -> Path:
+          japan_curve: pd.DataFrame | None = None,
+          gilt_curve: pd.DataFrame | None = None,
+          fed_decisions: pd.DataFrame | None = None,
+          boe_decisions: pd.DataFrame | None = None) -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
     as_of = curve.dropna(how="all").index[-1].date()
     try:
-        uk = uk_section(preview.fetch_all())
+        uk = uk_section(preview.fetch_all(), gilt_curve)
     except Exception:  # the US half still publishes if every UK source is down
         uk = None
     japan = None
@@ -351,6 +412,7 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
         except (IndexError, ValueError):
             japan = None
     out.parent.mkdir(exist_ok=True)
-    out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan))
+    decisions = decision_days_section(fed_decisions, boe_decisions)
+    out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions))
     (out.parent / ".nojekyll").touch()
     return out

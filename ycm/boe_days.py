@@ -7,7 +7,7 @@ from io import BytesIO
 
 import pandas as pd
 
-from . import preview
+from . import analysis, preview, significance
 
 GILT_COLUMNS = ("5y", "10y", "20y")
 MPC_DATES = (
@@ -69,11 +69,12 @@ def calculate_boe_days(bank_rate: pd.Series, gilts: pd.DataFrame) -> pd.DataFram
         "date", "move_bp", "before_date", "after_date", "5y_change_bp",
         "10y_change_bp", "20y_change_bp", "5s20s_change_bp",
     ]
-    return (
+    results = (
         pd.DataFrame(rows, columns=columns)
         .sort_values("date", ascending=False)
         .reset_index(drop=True)
     )
+    return significance.add_ordinary_day_significance(results, gilts, GILT_COLUMNS)
 
 
 def summarise(df: pd.DataFrame) -> list[str]:
@@ -92,10 +93,20 @@ def summarise(df: pd.DataFrame) -> list[str]:
             curve_summary = "curve unchanged"
         summaries.append(
             f"{pd.Timestamp(row['date']):%Y-%m-%d}: {move:+g}bp {decision}, "
-            f"5y {row['5y_change_bp']:+g}bp, 10y {row['10y_change_bp']:+g}bp, "
-            f"20y {row['20y_change_bp']:+g}bp, {curve_summary}"
+            + ", ".join(
+                f"{tenor} {row[f'{tenor}_change_bp']:+g}bp "
+                f"({significance.format_test(row[f'{tenor}_percentile'], row[f'{tenor}_pvalue'], row[f'{tenor}_n'])})"
+                for tenor in GILT_COLUMNS
+            )
+            + f", {curve_summary}"
         )
     return summaries
+
+
+def gilt_regime(gilts: pd.DataFrame, days: int) -> tuple[dict | None, str]:
+    """Classify the UK 2s10s move, falling back transparently to available 5s10s data."""
+    short = "2y" if "2y" in gilts else "5y"
+    return analysis.curve_regime(gilts, days, short=short, long="10y"), short
 
 
 def load(offline: bool = False) -> tuple[pd.Series, pd.DataFrame]:

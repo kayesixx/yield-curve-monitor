@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .formatting import ordinal
+
 
 def add_ordinary_day_significance(
     events: pd.DataFrame,
@@ -24,6 +26,8 @@ def add_ordinary_day_significance(
     for tenor in tenors:
         daily_moves = yields[tenor].dropna().sort_index().diff().dropna().mul(100)
         daily_moves.index = pd.to_datetime(daily_moves.index).normalize()
+        if len(event_dates):  # same era only: 1980s volatility would swamp recent decisions
+            daily_moves = daily_moves.loc[daily_moves.index >= event_dates.min()]
         ordinary = daily_moves.loc[~daily_moves.index.isin(event_dates)].abs().to_numpy()
         percentiles, p_values, sample_sizes = [], [], []
         for move in out[f"{tenor}_change_bp"].to_numpy(dtype=float):
@@ -45,5 +49,7 @@ def add_ordinary_day_significance(
 
 def format_test(percentile: float, p_value: float, n: int) -> str:
     """Format a move's null percentile, empirical p-value, and ordinary-day n."""
+    if np.isnan(percentile):
+        return "no ordinary days to compare"
     p_text = f"{p_value:.4f}" if p_value >= 0.0001 else "<0.0001"
-    return f"{percentile:.0f}th pct, p={p_text}, n={n}"
+    return f"{ordinal(round(percentile))} pct, p={p_text}, n={n}"

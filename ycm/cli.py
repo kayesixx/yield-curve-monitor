@@ -235,7 +235,7 @@ def cmd_fed_days(args) -> int:
     print(results.to_string(index=False))
     print(
         "Percentiles and two-sided empirical p-values use 10,000 resamples of ordinary "
-        "business-day moves for the same tenor; n is the number of ordinary daily moves. "
+        "business-day moves for the same tenor since the first decision in the data; n is the number of ordinary daily moves. "
         "Many tests are being run, so a few low p-values are expected by chance."
     )
     out = PROJECT_DIR / "docs" / "fed_days.md"
@@ -252,7 +252,7 @@ def cmd_boe_days(args) -> int:
         print(summary)
     print(
         "Percentiles and two-sided empirical p-values use 10,000 resamples of ordinary "
-        "business-day moves for the same tenor; n is the number of ordinary daily moves. "
+        "business-day moves for the same tenor since the first decision in the data; n is the number of ordinary daily moves. "
         "Many tests are being run, so a few low p-values are expected by chance."
     )
     return 0

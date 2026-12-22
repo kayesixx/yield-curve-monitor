@@ -80,7 +80,7 @@ td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
 .why{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
 .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}.flat{color:var(--muted)}
 .scroll{overflow-x:auto}
-.decision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.decision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
 figure{margin:18px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
 figcaption{font-size:.9rem;color:var(--muted);margin-top:6px}
 .dates td:first-child{font-weight:600}
@@ -332,7 +332,7 @@ def decision_days_section(fed_results: pd.DataFrame | None,
     return f"""
 <h2 id="decisions">Central-bank decision days</h2>
 <p class="muted">Each move is compared with a two-sided null made by 10,000 resamples of ordinary
-business-day moves in the same tenor; n is the number of ordinary daily moves. Many tests are being
+business-day moves in the same tenor since the first decision in the data; n is the number of ordinary daily moves. Many tests are being
 run, so a few low p-values are expected by chance.</p>
 <div class="decision-grid">
 {table(fed_results, "Federal Reserve", ("2y", "10y"), "Fed", "date")}

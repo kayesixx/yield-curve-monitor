@@ -7,6 +7,11 @@ import pandas as pd
 from . import data, significance
 
 
+# FRED's DFEDTARU changes the day after the announcement, except for these two hikes,
+# which it records on the announcement day itself.
+SAME_DAY_CHANGES = frozenset({pd.Timestamp("2015-12-16"), pd.Timestamp("2016-12-14")})
+
+
 def calculate_fed_days(target_upper: pd.Series, yields: pd.DataFrame) -> pd.DataFrame:
     """Calculate yield changes from the prior close through the announcement-day close."""
     target_upper = target_upper.dropna().sort_index()
@@ -15,8 +20,12 @@ def calculate_fed_days(target_upper: pd.Series, yields: pd.DataFrame) -> pd.Data
     rows = []
 
     for effective_date, new_rate in decisions.items():
-        announcement_date = effective_date - pd.Timedelta(days=1)
         previous_rate = target_upper.loc[:effective_date].iloc[-2]
+        if effective_date in SAME_DAY_CHANGES:
+            announcement_date = effective_date
+            effective_date += pd.Timedelta(days=1)
+        else:
+            announcement_date = effective_date - pd.Timedelta(days=1)
         before = yields.loc[yields.index < announcement_date]
         after = yields.loc[yields.index >= announcement_date]
         if before.empty or after.empty:
@@ -114,7 +123,7 @@ def markdown_report(results: pd.DataFrame) -> str:
         "Window is announcement-day close versus the prior close; daily data means it "
         "includes other news that day.",
         "Percentiles and two-sided empirical p-values compare absolute moves with 10,000 "
-        "resamples of ordinary business-day moves for the same tenor; n is the number of "
+        "resamples of ordinary business-day moves for the same tenor since the first decision listed; n is the number of "
         "ordinary daily moves. Many tests are being run, so a few low p-values are expected by chance.",
         "",
         summary_line(results),

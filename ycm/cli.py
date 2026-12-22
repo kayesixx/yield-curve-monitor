@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, charts, data, preview, report, site
+from . import alerts, analysis, boe_days, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -20,6 +20,11 @@ def _load(args):
     curve = data.daily_curve(**kw)
     monthly = data.monthly(**kw)
     return curve, data.spreads(curve), monthly
+
+
+def _japan_curve(args):
+    return japan.daily_curve(offline=getattr(args, "offline", False),
+                             max_age_hours=0 if getattr(args, "refresh", False) else 12)
 
 
 def _episodes(spreads, monthly):
@@ -51,7 +56,23 @@ def cmd_episodes(args) -> int:
     return 0
 
 
-def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
+def cmd_term_premium(args) -> int:
+    kw = {"offline": args.offline, "max_age_hours": 0 if args.refresh else 12}
+    stats = term_premium.summary(term_premium.load(**kw))
+    one_month = stats["term_premium_1m_bp"]
+    one_year = stats["term_premium_1y_bp"]
+    month_text = f"{one_month:+.0f}" if one_month is not None else "n/a"
+    year_text = f"{one_year:+.0f}" if one_year is not None else "n/a"
+    print(
+        f"10y term premium {stats['term_premium']:.2f}% "
+        f"(expectations {stats['expectations']:.2f}%); "
+        f"term premium 1m {month_text} bp, 1y {year_text} bp; "
+        f"{stats['percentile']:.0f}th percentile [{stats['date']:%Y-%m-%d}]"
+    )
+    return 0
+
+
+def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
     if gilt_spreads is None:
         try:
@@ -62,8 +83,23 @@ def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     CHART_DIR.mkdir(exist_ok=True)
     usrec = monthly["usrec"]
     paths = [charts.spread_history(spreads, usrec, CHART_DIR / "spread_history.png")]
+    history = None
+    try:
+        history = term_premium.load(offline=args.offline,
+                                    max_age_hours=0 if args.refresh else 12)
+    except Exception as exc:  # FRED returned 403 for THREEFYTP10 on 21 Dec 2026
+        log.warning("Term premium data unavailable (%s); skipping term premium chart", exc)
     if gilt_spreads is not None:
         paths.append(charts.gilt_slope(gilt_spreads, spreads, CHART_DIR / "gilt_slope.png"))
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            log.warning("Japan JGB data unavailable (%s); skipping JGB curve chart", exc)
+    if japan_curve is not None:
+        paths.append(charts.japan_curve(japan_curve, CHART_DIR / "japan_curve.png"))
+    if history is not None:
+        paths.append(charts.term_premium(history, usrec, CHART_DIR / "term_premium.png"))
     paths.extend([
         charts.curve_snapshots(curve, spreads, CHART_DIR / "curve_snapshots.png"),
         charts.recession_probability(analysis.recession_model(monthly), usrec,
@@ -75,16 +111,26 @@ def cmd_charts(args, loaded=None, gilt_spreads=None) -> int:
     return 0
 
 
+def cmd_real(args) -> int:
+    yields, summary = real_yields.fetch(
+        offline=args.offline, max_age_hours=0 if args.refresh else 12
+    )
+    CHART_DIR.mkdir(exist_ok=True)
+    charts.real_breakeven(yields, CHART_DIR / "real_breakeven.png")
+    print(real_yields.format_summary(summary))
+    return 0
+
+
 def cmd_report(args, loaded=None) -> int:
-    _, spreads, monthly = loaded or _load(args)
-    text = report.findings(spreads, _episodes(spreads, monthly),
+    curve, spreads, monthly = loaded or _load(args)
+    text = report.findings(curve, spreads, _episodes(spreads, monthly),
                            analysis.recession_model(monthly), monthly["usrec"])
     out = report.write(text)
     print(f"report: {out.relative_to(PROJECT_DIR)} (README findings updated)")
     return 0
 
 
-def cmd_check(args, loaded=None) -> int:
+def cmd_check(args, loaded=None, japan_curve=None) -> int:
     curve, spreads, _ = loaded or _load(args)
     state = alerts.load_state()
     found, new_state = alerts.evaluate(spreads, state, move_bp=args.move_bp)
@@ -94,6 +140,22 @@ def cmd_check(args, loaded=None) -> int:
     stale = data.is_stale(as_of)
     if stale:
         print(f"check failed: latest daily curve observation is stale ({as_of:%d %B %Y})")
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            print(f"check failed: Japan JGB data unavailable ({exc})")
+            stale = True
+    if japan_curve is not None:
+        observations = japan_curve.dropna(subset=["2y", "10y"])
+        if observations.empty:
+            print("check failed: Japan JGB data has no complete 2y-10y observations")
+            stale = True
+        else:
+            japan_as_of = observations.index[-1].date()
+            if data.is_stale(japan_as_of):
+                print(f"check failed: latest Japan JGB observation is stale ({japan_as_of:%d %B %Y})")
+                stale = True
     if not state:
         print("first run: baseline saved (inversion alerts compare against it from the next run)")
     elif not found:
@@ -101,10 +163,15 @@ def cmd_check(args, loaded=None) -> int:
     return int(stale)
 
 
-def cmd_site(args, loaded=None) -> int:
+def cmd_site(args, loaded=None, japan_curve=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
+    if japan_curve is None:
+        try:
+            japan_curve = _japan_curve(args)
+        except Exception as exc:
+            log.warning("Japan JGB data unavailable (%s); site will omit the JGB section", exc)
     out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
-                     analysis.recession_model(monthly))
+                     analysis.recession_model(monthly), japan_curve=japan_curve)
     print(f"site: {out.relative_to(PROJECT_DIR)}")
     return 0
 
@@ -135,6 +202,31 @@ def cmd_calls(args) -> int:
     return 0
 
 
+def cmd_fed_days(args) -> int:
+    try:
+        results = fed_days.fetch_fed_days(
+            offline=args.offline, max_age_hours=0 if args.refresh else 12
+        )
+    except FileNotFoundError as exc:
+        print(f"fed-days skipped: {exc}")
+        return 0
+
+    print(results.to_string(index=False))
+    out = PROJECT_DIR / "docs" / "fed_days.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(f"# Fed decision days\n\n{fed_days.markdown_report(results)}", encoding="utf-8")
+    print(f"report: {out.relative_to(PROJECT_DIR)}")
+    return 0
+
+
+def cmd_boe_days(args) -> int:
+    bank_rate, gilts = boe_days.load(offline=args.offline)
+    changes = boe_days.calculate_boe_days(bank_rate, gilts)
+    for summary in boe_days.summarise(changes):
+        print(summary)
+    return 0
+
+
 def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--offline", action="store_true", help="use cached data only")
@@ -144,7 +236,11 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", parents=[common], help="current spreads and recession probability")
     sub.add_parser("episodes", parents=[common], help="every inversion episode and what followed")
+    sub.add_parser("term-premium", parents=[common],
+                   help="latest Kim-Wright 10-year term premium and expectations")
     sub.add_parser("charts", parents=[common], help="regenerate PNG charts in docs/")
+    sub.add_parser("real", parents=[common],
+                   help="show 10-year real yield and breakeven inflation")
     sub.add_parser("report", parents=[common], help="write reports/latest.md and update README findings")
     for name in ("check", "run"):
         sp = sub.add_parser(name, parents=[common], help="evaluate alert rules" if name == "check"
@@ -160,12 +256,19 @@ def main(argv=None) -> int:
     cp.add_argument("--mine", type=float, required=True)
     cp.add_argument("--why", required=True, help="one line: what you think and why")
     sub.add_parser("calls", help="score your logged calls once the actual number is out")
+    sub.add_parser("fed-days", parents=[common],
+                   help="Treasury yield moves around Fed rate decisions")
+    sub.add_parser("boe-days", parents=[common],
+                   help="UK gilt yield moves around Bank Rate decisions")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
-    handler = {"status": cmd_status, "episodes": cmd_episodes, "charts": cmd_charts,
+    handler = {"status": cmd_status, "episodes": cmd_episodes,
+               "term-premium": cmd_term_premium, "charts": cmd_charts,
+               "real": cmd_real,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
-               "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls}[args.cmd]
+               "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls,
+               "fed-days": cmd_fed_days, "boe-days": cmd_boe_days}[args.cmd]
     return handler(args)
 
 

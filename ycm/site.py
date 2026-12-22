@@ -136,6 +136,18 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
     yrow = "".join(f'<td class="n">{last[t]:.2f}%</td>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
     yhead = "".join(f'<th class="n">{t}</th>' for t in ("3m", "2y", "5y", "10y", "30y") if t in last)
 
+    def curve_move(days: int, period: str) -> str:
+        move = analysis.curve_regime(curve, days)
+        if move is None:
+            return f"<p><b>{period}:</b> not enough data</p>"
+
+        def bp(value: float) -> str:
+            return f"{value:+.0f}".replace("-", "−")
+
+        return (f"<p><b>{period}: {e(move['label'])}</b>: "
+                f"2y {bp(move['d_short_bp'])} bp, 10y {bp(move['d_long_bp'])} bp, "
+                f"2s10s {bp(move['d_spread_bp'])} bp</p>")
+
     rows = []
     for n, eps in episodes.items():
         hr = analysis.hit_rate(eps)
@@ -158,6 +170,10 @@ usually by about a year.</div>
 <div class="stats">{''.join(cards)}</div>
 <h3>Today's US yields</h3>
 <div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
+<h3>Recent 2s10s curve moves</h3>
+{curve_move(5, "Past week")}
+{curve_move(21, "Past month")}
+<p class="muted"><small>Bull/bear describes whether yields fell/rose on average; steepener/flattener describes whether the 2s10s spread widened/narrowed.</small></p>
 <figure><img src="spread_history.png" alt="Spread history with recessions shaded">
 <figcaption>The 2s10s, 3m10y and near-term forward spreads. Grey bands are recessions. Look for a line dipping below zero
 before each band.</figcaption></figure>
@@ -268,41 +284,73 @@ Falling gilt yields mean traders expect rates to peak soon; rising ones mean the
     return body, tldr
 
 
+def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
+    slope = (curve["10y"] - curve["2y"]).mul(100)
+    history = slope.loc[slope.index >= pd.Timestamp("2000-01-01")].dropna()
+    if history.empty:
+        raise ValueError("Japan JGB data contains no complete 2y-10y observations since 2000")
+    current = history.iloc[-1]
+    percentile = (history < current).mean() * 100
+    finding = (f"Japan's current 10y-2y JGB slope is <b>{current:+.0f}bp</b>, at the "
+               f"<b>{ordinal(round(percentile))} percentile</b> since 2000.")
+    body = f"""
+<h2 id="japan">3. Japan: JGB curve</h2>
+<p class="muted">Daily 2-year, 10-year and 30-year Japanese government bond yields. Source: Japan Ministry of Finance.</p>
+<figure><img src="japan_curve.png" alt="Japanese government bond yields at 2, 10, and 30 years since 2000">
+<figcaption>The 2-year, 10-year and 30-year JGB yields over time.</figcaption></figure>
+<p>{finding}</p>
+"""
+    return body, finding
+
+
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
-           as_of: date, stale: bool = False) -> str:
+           as_of: date, stale: bool = False,
+           japan: tuple[str, str] | None = None) -> str:
     now = datetime.now(timezone.utc)
-    tldr = (us[1] if us else []) + (uk[1] if uk else [])
+    tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
     stale_banner = (f'<div class="stale-banner" role="status">Data may be stale: last observation '
                     f'{as_of:%d %B %Y}</div>' if stale else "")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Macro Monitor: US yield curve and UK inflation</title>
-<meta name="description" content="Daily US yield-curve recession signal and UK inflation release preview, in plain English.">
+<title>Macro Monitor: US, UK and Japan yields</title>
+<meta name="description" content="Daily US yield-curve recession signal, UK inflation preview and Japan JGB curve.">
 <style>{CSS}</style></head><body><main>
 <h1>Macro Monitor</h1>
-<p class="muted">The US yield curve's recession signal and a UK inflation preview, explained in plain English.</p>
+<p class="muted">US and Japan yield curves, plus a UK inflation preview, explained in plain English.</p>
 <p class="muted">Data as of {as_of:%d %B %Y} · built {now:%d %b %Y, %H:%M UTC}</p>
 {stale_banner}
-<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
+<nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#japan">Japan JGB curve</a>
+<a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
 <div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
 {us[0] if us else '<p class=muted>US data unavailable today.</p>'}
 {uk[0] if uk else '<p class=muted>UK data unavailable today.</p>'}
+{japan[0] if japan else '<p class=muted>Japan JGB data unavailable today.</p>'}
 <h2 id="glossary">Glossary</h2><div class="card"><dl>{gloss}</dl></div>
 <footer>Built by <code>ycm site</code> from <a href="{REPO}">kayesixx/yield-curve-monitor</a>.
-For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, Yahoo Finance.</footer>
+For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, MOF Japan, Yahoo Finance.</footer>
 </main></body></html>
 """
 
 
-def build(curve, spreads, monthly, episodes, model, out: Path = OUT) -> Path:
+def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
+          japan_curve: pd.DataFrame | None = None) -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
     as_of = curve.dropna(how="all").index[-1].date()
     try:
         uk = uk_section(preview.fetch_all())
     except Exception:  # the US half still publishes if every UK source is down
         uk = None
+    japan = None
+    stale = False
+    if japan_curve is not None:
+        try:
+            japan = japan_section(japan_curve)
+            japan_as_of = japan_curve.dropna(subset=["2y", "10y"]).index[-1].date()
+            stale = is_stale(japan_as_of)
+        except (IndexError, ValueError):
+            japan = None
     out.parent.mkdir(exist_ok=True)
-    out.write_text(render(us, uk, as_of, is_stale(as_of)))
+    out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan))
     (out.parent / ".nojekyll").touch()
     return out

@@ -136,6 +136,76 @@ def gilt_slope(spreads_uk: pd.DataFrame, us_spreads: pd.DataFrame, path: Path) -
     return path
 
 
+def japan_curve(curve: pd.DataFrame, path: Path) -> Path:
+    """Plot the Japanese 2-, 10-, and 30-year government bond yields."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for tenor, label, color in (("2y", "2-year JGB", BLUE), ("10y", "10-year JGB", ORANGE),
+                                ("30y", "30-year JGB", AQUA)):
+        series = curve.loc[curve.index >= pd.Timestamp("2000-01-01"), tenor].dropna()
+        ax.plot(series.index, series.values, lw=1.1, color=color, label=label)
+    ax.set_ylabel("yield (%)")
+    ax.set_title("Japan: JGB yield curve")
+    ax.legend(loc="upper left", ncol=3)
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: Japan Ministry of Finance.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def real_breakeven(yields: pd.DataFrame, path: Path) -> Path:
+    """Plot 10-year real and breakeven yields with nominal yield overlaid."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for column, label, color, style in (
+        ("real", "10y real yield (DFII10)", BLUE, "-"),
+        ("breakeven", "10y breakeven inflation (T10YIE)", ORANGE, "-"),
+        ("nominal", "10y nominal yield (DGS10)", INK_2, "--"),
+    ):
+        series = yields[column].dropna()
+        ax.plot(series.index, series.values, lw=1.2, color=color, ls=style, label=label)
+    ax.set_ylabel("yield (%)")
+    ax.set_title("10-year Treasury yield: real yield and breakeven inflation")
+    ax.legend(loc="upper left", ncol=3)
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: FRED (DGS10, DFII10, T10YIE).")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def term_premium(history: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
+    """Plot the Kim-Wright 10-year term premium since 1990."""
+    series = history["term_premium"].dropna()
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    _shade_recessions(ax, usrec, start=series.index[0])
+    ax.plot(series.index, series.values, lw=1.1, color=BLUE)
+    ax.axhline(0, color=INK_2, lw=0.8)
+    last_date, last_value = series.index[-1], series.iloc[-1]
+    ax.plot([last_date], [last_value], "o", ms=5, color=BLUE, mec=SURFACE, mew=1.5)
+    ax.annotate(f"{last_value:.2f}%\n{last_date:%d %b %Y}", (last_date, last_value),
+                xytext=(8, 0), textcoords="offset points", va="center",
+                fontsize=9, color=INK)
+    ax.set_ylabel("percent")
+    ax.set_title("10-year Treasury term premium (Kim-Wright)")
+    ax.xaxis.set_major_locator(mdates.YearLocator(5))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.set_xlim(right=series.index[-1] + pd.DateOffset(years=2))
+    ax.legend(handles=[Line2D([], [], color=BLUE, lw=1.5, label="Term premium"),
+                       Patch(color=RECESSION, label="NBER recession")],
+              loc="upper left", ncol=2)
+    _source(fig, "Source: FRED (THREEFYTP10, THREEFY10). "
+                 "Expectations component = THREEFY10 − THREEFYTP10. "
+                 "Recessions dated by NBER.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def curve_snapshots(curve: pd.DataFrame, spreads: pd.DataFrame, path: Path) -> Path:
     """Today's curve vs 1 and 2 years ago, plus the most inverted day on record."""
     labels = list(TENORS)

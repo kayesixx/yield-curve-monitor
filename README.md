@@ -28,19 +28,19 @@ This is a small-sample, single-predictor model, not a causal explanation or inve
 <summary>Expand current report</summary>
 
 <!-- FINDINGS:START -->
-_Data as of 18 December 2026. Regenerate with `ycm run`._
+_Data as of 21 December 2026. Regenerate with `ycm run`._
 
 ### Past month’s 2s10s move
 
-**bull flattener**: 2y +1 bp, 10y -9 bp, 2s10s -10 bp.
+**bear flattener**: 2y +10 bp, 10y -2 bp, 2s10s -12 bp.
 
 ### Where the curve is now
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +17 bp | +3 | -10 | -50 | positive since Sep 2024 | 24th |
-| 3m10y | +56 bp | +5 | -17 | +5 | positive since Oct 2025 | 25th |
-| ntfs | +48 bp | +4 | -21 | +68 | positive since Mar 2026 | 31st |
+| 2s10s | +16 bp | +2 | -12 | -51 | positive since Sep 2024 | 22nd |
+| 3m10y | +57 bp | +10 | -13 | +5 | positive since Oct 2025 | 25th |
+| ntfs | +54 bp | +17 | -6 | +71 | positive since Mar 2026 | 33rd |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 

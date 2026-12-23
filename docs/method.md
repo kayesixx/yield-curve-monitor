@@ -106,6 +106,22 @@ For each decision, the move is the close on the day minus the previous close. Th
 
 The Fed list contains rate changes only, so its other meetings count as ordinary days; the same is true of Bank of England holds before 2020. Closing yields also reflect any other news that day.
 
+### The announcement or other news?
+
+[`ycm/boe_windows.py`](../ycm/boe_windows.py) (`ycm boe-windows`) splits each Bank of England decision day since August 2015 in two:
+
+```text
+window_t = 100 × (move around the announcement + move around the press conference, if there was one)
+day_t    = 100 × (fitted yield_t − fitted yield on the previous observed day)
+other_t  = day_t − window_t
+```
+
+The window moves are the `GB5YT=RR` and `GB10YT=RR` columns of the UK Monetary Policy Event-Study Database: Braun, Miranda-Agrippino and Saha, "Measuring Monetary Policy in the UK: the UK Monetary Policy Event-Study Database", Journal of Monetary Economics (2024), [Bank of England](https://www.bankofengland.co.uk/working-paper/2023/measuring-monetary-policy-in-the-uk-ukmpd). Daily yields are the Bank's `IUDSNZC` (5-year) and `IUDMNZC` (10-year). The share explained is the R² of `day` on `window`, with a 95% range from 2,000 resamples of whole decision days.
+
+- The window uses a traded benchmark bond and the daily figure a fitted zero-coupon yield, so part of "other" is just that difference.
+- Days without a window or a gilt observation are dropped. Nothing is filled in.
+- The file is downloaded at most once a week and kept out of the repository, because licensed market data sits underneath. The site shows averages only. If a download fails, the last saved copy is used, and the page says when the latest decision isn't covered.
+
 ## Data handling and limitations
 
 FRED series are fetched as CSV and cached locally. By default a cache younger than 12 hours is reused; when a refresh fails, an available cache is used instead. The daily curve freshness check is based on US business days. UK sources are fetched independently, so unavailable UK data does not prevent the US charts and site from being built.

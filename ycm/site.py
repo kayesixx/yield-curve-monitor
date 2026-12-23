@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, boe_days, preview, significance
+from . import analysis, boe_days, boe_windows, preview, significance
 from .data import PROJECT_DIR, is_stale
 from .formatting import ordinal
 
@@ -339,8 +339,28 @@ def _decision_verdict(results: pd.DataFrame | None, bank: str, tenors: tuple[str
             f'<th class=n>Nearby ordinary day</th><th class=n>p-value</th></tr>{rows}</table></div><p>{reading}{fell}</p></div>')
 
 
+def _announcement_split(split: tuple[pd.DataFrame, pd.Timestamp | None] | None) -> str:
+    """How much of the day's gilt move was the announcement. Averages only: the rows are licensed data."""
+    if split is None or len(split[0]) < 30:
+        return ""
+    days, end = split
+    stats = boe_windows.explain(days)
+    rows = "".join(f"<tr><td><b>{e(t)}</b></td><td class=n>{s['window']:.1f}bp</td><td class=n>{s['day']:.1f}bp</td>"
+                   f"<td class=n>{s['r2']:.0%}<span class=why>{s['low']:.0%} to {s['high']:.0%}</span></td></tr>"
+                   for t, s in stats.items())
+    late = f" The Bank's file ends on {end:%-d %B %Y}, so later decisions aren't covered yet." if end is not None else ""
+    return (f'<div class="card"><h3>Was it the announcement, or other news that day?</h3><p>{e(boe_windows.sentence(days, stats))}</p>'
+            '<div class="scroll"><table><tr><th>Yield</th><th class=n>Average move around the announcement</th>'
+            f'<th class=n>Average move over the whole day</th><th class=n>Share explained (R²)</th></tr>{rows}</table></div>'
+            f'<p class="muted"><small>{len(days)} decision days, {days.index.min():%B %Y} to {days.index.max():%B %Y}.{late} '
+            'The first column covers short windows around the announcement and the press conference, using a traded bond. '
+            'The second is the daily change in the Bank\'s fitted yield curve, so the two never match exactly. '
+            f'Source: {e(boe_windows.CITATION)}, <a href="{boe_windows.PAGE}">Bank of England</a>.</small></p></div>')
+
+
 def decision_days_section(fed_results: pd.DataFrame | None,
-                          boe_results: pd.DataFrame | None) -> str:
+                          boe_results: pd.DataFrame | None,
+                          boe_split: tuple[pd.DataFrame, pd.Timestamp | None] | None = None) -> str:
     def table(results: pd.DataFrame | None, title: str, tenors: tuple[str, ...],
               rate_label: str, date_column: str) -> str:
         if results is None:
@@ -373,6 +393,7 @@ def decision_days_section(fed_results: pd.DataFrame | None,
 <p class="muted">Average size of the move, up or down, from the close before to the close on the day.</p>
 {_decision_verdict(fed_results, "Federal Reserve", ("2y", "10y"), "rate changes")}
 {_decision_verdict(boe_results, "Bank of England", ("5y", "10y", "20y"), "decisions (rate changes, plus every meeting from 2020)")}
+{_announcement_split(boe_split)}
 <p class="muted"><small>Decisions bunch in jumpy periods such as 2008 and 2022–23, so each one is compared only with
 ordinary days up to 60 trading days either side. The p-value is how often 10,000 random picks of those days average a move
 at least as big. Meetings not counted above are treated as ordinary days, and closing yields include any other news that
@@ -463,7 +484,8 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
           japan_curve: pd.DataFrame | None = None,
           gilt_curve: pd.DataFrame | None = None,
           fed_decisions: pd.DataFrame | None = None,
-          boe_decisions: pd.DataFrame | None = None) -> Path:
+          boe_decisions: pd.DataFrame | None = None,
+          boe_split: tuple[pd.DataFrame, pd.Timestamp | None] | None = None) -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
     as_of = curve.dropna(how="all").index[-1].date()
     try:
@@ -480,7 +502,7 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
         except (IndexError, ValueError):
             japan = None
     out.parent.mkdir(exist_ok=True)
-    decisions = decision_days_section(fed_decisions, boe_decisions)
+    decisions = decision_days_section(fed_decisions, boe_decisions, boe_split)
     out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions,
                           about_section(model, episodes)))
     (out.parent / ".nojekyll").touch()

@@ -126,6 +126,7 @@ python -m venv .venv
 .venv/bin/pytest                # tests use synthetic data; no network required
 .venv/bin/ycm fed-days        # Treasury moves around Fed decisions
 .venv/bin/ycm boe-days        # gilt moves around Bank Rate decisions
+.venv/bin/ycm boe-windows     # how much of those moves was the announcement itself
 .venv/bin/ycm term-premium    # Kim–Wright 10y term premium now
 ```
 

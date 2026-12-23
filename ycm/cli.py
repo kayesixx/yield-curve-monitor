@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, boe_days, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium
+from . import alerts, analysis, boe_days, boe_windows, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -178,12 +178,18 @@ def cmd_site(args, loaded=None, japan_curve=None) -> int:
         )
     except Exception as exc:
         log.warning("Fed decision-day data unavailable (%s)", exc)
-    gilt_curve = boe_results = None
+    gilt_curve = boe_results = boe_split = None
     try:
         bank_rate, gilt_curve = boe_days.load(offline=args.offline)
         boe_results = boe_days.calculate_boe_days(bank_rate, gilt_curve)
     except Exception as exc:
         log.warning("BoE decision-day data unavailable (%s)", exc)
+    if gilt_curve is not None:
+        try:
+            windows = boe_windows.load(offline=args.offline)
+            boe_split = boe_windows.split_days(windows, gilt_curve), boe_windows.ends_early(windows)
+        except Exception as exc:
+            log.warning("BoE announcement windows unavailable (%s)", exc)
     if japan_curve is None:
         try:
             japan_curve = _japan_curve(args)
@@ -192,7 +198,7 @@ def cmd_site(args, loaded=None, japan_curve=None) -> int:
     out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
                      analysis.recession_model(monthly), japan_curve=japan_curve,
                      gilt_curve=gilt_curve, fed_decisions=fed_results,
-                     boe_decisions=boe_results)
+                     boe_decisions=boe_results, boe_split=boe_split)
     print(f"site: {out.relative_to(PROJECT_DIR)}")
     return 0
 
@@ -258,6 +264,13 @@ def cmd_boe_days(args) -> int:
     return 0
 
 
+def cmd_boe_windows(args) -> int:
+    _, gilts = boe_days.load(offline=args.offline)
+    windows = boe_windows.load(offline=args.offline, max_age_hours=0 if args.refresh else 24 * 7)
+    print(boe_windows.report(boe_windows.split_days(windows, gilts), windows))
+    return 0
+
+
 def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--offline", action="store_true", help="use cached data only")
@@ -291,6 +304,8 @@ def main(argv=None) -> int:
                    help="Treasury yield moves around Fed rate decisions")
     sub.add_parser("boe-days", parents=[common],
                    help="UK gilt yield moves around Bank Rate decisions")
+    sub.add_parser("boe-windows", parents=[common],
+                   help="split decision-day gilt moves into the announcement and everything else")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
                         format="%(levelname)s %(message)s")
@@ -299,7 +314,8 @@ def main(argv=None) -> int:
                "real": cmd_real,
                "report": cmd_report, "check": cmd_check, "run": cmd_run,
                "site": cmd_site, "preview": cmd_preview, "call": cmd_call, "calls": cmd_calls,
-               "fed-days": cmd_fed_days, "boe-days": cmd_boe_days}[args.cmd]
+               "fed-days": cmd_fed_days, "boe-days": cmd_boe_days,
+               "boe-windows": cmd_boe_windows}[args.cmd]
     return handler(args)
 
 

@@ -121,7 +121,7 @@ def sentence(days: pd.DataFrame, stats: dict) -> str:
     s = stats["5y"]
     return (f"The announcement explains about {s['r2']:.0%} of the differences in 5-year gilt moves across "
             f"{len(days)} decision days (likely range {s['low']:.0%} to {s['high']:.0%}). "
-            f"The rest is mostly other news that day.")
+            f"The rest is other news that day, plus the gap between the two ways of measuring the move.")
 
 
 def report(days: pd.DataFrame, windows: pd.DataFrame, last: int = 8) -> str:

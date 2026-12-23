@@ -220,6 +220,17 @@ def signal(s: Series, back: int) -> int:
     return 0 if abs(ch) < tol else sign * (1 if ch > 0 else -1)
 
 
+# Total pay includes regular pay, so counting both would count nearly the same news twice.
+NOT_COUNTED = {"CPI headline", "Pay growth (total, 3m y/y)"}
+
+
+def tally(data: dict) -> tuple[int, int]:
+    """How many separate clues point to more inflation, and how many to less."""
+    signals = [signal(s, 21 if n in MARKETS.values() else 1) for n, s in data.items()
+               if isinstance(s, Series) and n not in NOT_COUNTED]
+    return signals.count(1), signals.count(-1)
+
+
 ARROW = {1: "↑ pressure", -1: "↓ pressure", 0: "  neutral"}
 
 
@@ -279,10 +290,7 @@ def render(data: dict[str, Series], today: date | None = None) -> str:
             rd = ARROW[signal(s, 21)] if n in PRESSURE else ""
             lines.append(f"  {n:<14} {s.points[-1][0]:>12}  {val:>8}  {ws:>7}  {ms:>7}   {rd}")
 
-    ups = sum(1 for n, s in data.items() if isinstance(s, Series) and n != "CPI headline"
-              and signal(s, 21 if n in MARKETS.values() else 1) > 0)
-    downs = sum(1 for n, s in data.items() if isinstance(s, Series) and n != "CPI headline"
-                and signal(s, 21 if n in MARKETS.values() else 1) < 0)
+    ups, downs = tally(data)
     lines.append("")
     lines.append(f"Tally: {ups} inputs pointing to more inflation pressure, {downs} to less.")
     lines.append("This is a checklist, not a forecast. Prices only move on the surprise, so compare")

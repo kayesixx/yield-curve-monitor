@@ -273,6 +273,16 @@ def side_by_side(us, uk, auction: dict | None, jgb: pd.DataFrame | None) -> list
     return rows
 
 
+def finding(us, uk, auction, jgb) -> str:
+    """One line for the top of the page: 10-year real yields by country."""
+    levels = side_by_side(us, uk, auction, jgb)
+    if not levels:
+        return ""
+    each = ", ".join(f"{r['name']} <b>{r['real']:.2f}%</b>" for r in levels)
+    dated = "; ".join(f"{r['name']} {'auction ' if r['auction'] else ''}{r['date']:%-d %b}" for r in levels)
+    return f"<b>10-year yields after inflation:</b> {each} ({dated}). UK bonds use a different inflation measure, so its figure isn't like for like."
+
+
 def section(us, uk, auction, jgb) -> str:
     """The page section, or an empty string when no source worked."""
     split, levels = moves(us, uk), side_by_side(us, uk, auction, jgb)

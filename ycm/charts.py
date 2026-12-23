@@ -90,7 +90,7 @@ def spread_history(spreads: pd.DataFrame, usrec: pd.Series, path: Path) -> Path:
         ax.set_ylabel("basis points")
         last_d, last_v = s.index[-1], s.iloc[-1]
         ax.plot([last_d], [last_v], "o", ms=5, color=BLUE, mec=SURFACE, mew=1.5)
-        ax.annotate(f"{last_v:+.0f} bp\n{last_d:%d %b %Y}", (last_d, last_v),
+        ax.annotate(f"{round(float(last_v), 1):+.0f} bp\n{last_d:%d %b %Y}", (last_d, last_v),
                     xytext=(8, 0), textcoords="offset points", va="center",
                     fontsize=9, color=INK)
     axes[0].legend(

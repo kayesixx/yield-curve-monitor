@@ -195,17 +195,19 @@ def cmd_site(args, loaded=None, japan_curve=None) -> int:
             japan_curve = _japan_curve(args)
         except Exception as exc:
             log.warning("Japan JGB data unavailable (%s); site will omit the JGB section", exc)
-    real_section = ""
+    real_section = real_finding = ""
     try:
         us, uk, auction = yield_split.load_all(offline=args.offline,
                                                max_age_hours=0 if args.refresh else 12)
         real_section = yield_split.section(us, uk, auction, japan_curve)
+        real_finding = yield_split.finding(us, uk, auction, japan_curve)
     except Exception as exc:
         log.warning("Real yield section unavailable (%s)", exc)
     out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
                      analysis.recession_model(monthly), japan_curve=japan_curve,
                      gilt_curve=gilt_curve, fed_decisions=fed_results,
-                     boe_decisions=boe_results, boe_split=boe_split, real_section=real_section)
+                     boe_decisions=boe_results, boe_split=boe_split, real_section=real_section,
+                     real_finding=real_finding)
     print(f"site: {out.relative_to(PROJECT_DIR)}")
     return 0
 

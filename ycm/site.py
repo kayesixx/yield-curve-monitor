@@ -31,8 +31,8 @@ WHY = {
     "CPI services": "Haircuts, rent, restaurants. Driven by wages, so it is slow to fall. The BoE watches it most.",
     "CPI food": "Food prices. Cooling food inflation drags the headline number down.",
     "Pay growth (regular, 3m y/y)": "How fast wages are rising, without bonuses. Fast pay growth feeds services inflation.",
-    "Pay growth (total, 3m y/y)": "Wages including bonuses.",
-    "Unemployment rate": "Share of people looking for work. Low unemployment means workers can push for higher pay.",
+    "Pay growth (total, 3m y/y)": "Wages including bonuses. Left out of the tally, because regular pay is most of it.",
+    "Unemployment rate": "Share of the labour force (people in work or looking for it) without a job. Low unemployment means workers can push for higher pay.",
     "Bank Rate": "The Bank of England's interest rate. Everything else in UK borrowing keys off it.",
     "Gilt 5y": "Interest rate on 5-year UK government debt. Falls when traders expect rate cuts.",
     "Gilt 10y": "Interest rate on 10-year UK government debt. Also carries the 'fiscal premium' when the budget worries people.",
@@ -169,7 +169,10 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
     for n, eps in episodes.items():
         hr = analysis.hit_rate(eps)
         lead = hr["median_lead_months"]
+        gone = analysis.missed_recessions(eps, monthly["usrec"], spreads[n].dropna().index[0])
+        missed = ", ".join(f"{m:%b %Y}" for m in gone) or "none"
         rows.append(f"<tr><td><b>{n}</b></td><td class=n>{hr['followed_by_recession']} of {hr['judged']}</td>"
+                    f"<td class=n>{hr['recessions_called']}</td><td>{missed}</td>"
                     f"<td class=n>{'–' if lead is None else f'{lead:.0f} months'}</td></tr>")
     eps_rows = "".join(
         f"<tr><td>{ep.start:%b %Y}</td><td>{ep.end:%b %Y}</td><td class=n>{ep.deepest_bp:+.0f}bp</td>"
@@ -177,12 +180,18 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
         f"<td class=n>{'–' if ep.lead_months is None else f'{ep.lead_months:.0f}'}</td><td>{e(ep.outcome)}</td></tr>"
         for ep in episodes["2s10s"])
 
+    premium = ("" if not (OUT.parent / "term_premium.png").exists() else
+               '<figure><img src="term_premium.png" alt="US 10-year term premium">'
+               '<figcaption>The term premium: the extra yield investors want for holding a 10-year bond instead of a run of short ones '
+               '(Kim-Wright model, Federal Reserve). When it is very low, the curve can invert without a recession being expected. '
+               'It is an estimate, and other models give different levels.</figcaption></figure>\n')
+
     body = f"""
 <h2 id="us">1. US yield curve: is a recession coming?</h2>
 <p class="muted">Data as of {as_of:%d %B %Y}. Source: FRED (St. Louis Fed), NBER recession dates.</p>
 <div class="card"><b>Why this matters.</b> Normally, lending to the US government for 10 years pays more than lending
-for 3 months. When that flips (the curve <i>inverts</i>), investors are betting the Fed will have to cut rates
-because the economy is heading for trouble. Most US recessions since the 1970s came after an inversion, typically {warning} later.</div>
+for 3 months. When that flips (the curve <i>inverts</i>), investors usually expect the Fed to cut rates
+because the economy is heading for trouble. It can also happen when they accept unusually little extra pay for lending long. Most US recessions since the 1970s came after an inversion, typically {warning} later.</div>
 <div class="stats">{''.join(cards)}</div>
 <h3>Today's US yields</h3>
 <div class="scroll"><table><tr>{yhead}</tr><tr>{yrow}</tr></table></div>
@@ -200,11 +209,12 @@ before each band.</figcaption></figure>
 <p>Its in-sample AUC is {model.auc_insample:.2f}; the annual walk-forward out-of-sample AUC is
 {model.auc_walk_forward:.2f}. The first measures how well the model fits the history it learned from; the second
 tests forecasts made using only information available at the time. 0.5 is chance, and 1.0 is perfect.</p>
-<figure><img src="lead_times.png" alt="Lead times">
+{premium}<figure><img src="lead_times.png" alt="Lead times">
 <figcaption>How many months each inversion gave before the recession started.</figcaption></figure>
 <h3>Track record</h3>
-<div class="scroll"><table><tr><th>Spread</th><th class=n>Inversions followed by recession</th><th class=n>Typical warning</th></tr>
+<div class="scroll"><table><tr><th>Spread</th><th class=n>Inversions followed by recession</th><th class=n>Separate recessions</th><th>Recessions missed</th><th class=n>Typical warning</th></tr>
 {''.join(rows)}</table></div>
+<p class="muted"><small>Two inversions can come before the same recession, so the number of separate recessions is the fairer count.</small></p>
 <h3>Every 2s10s inversion</h3>
 <div class="scroll"><table><tr><th>Inverted from</th><th>to</th><th class=n>Deepest</th><th>Recession began</th>
 <th class=n>Lead (months)</th><th>Outcome</th></tr>{eps_rows}</table></div>
@@ -255,9 +265,7 @@ def uk_section(data: dict, gilt_curve: pd.DataFrame | None = None) -> tuple[str,
         mk.append(f"<tr><td><b>{e(n)}</b><span class=why>{e(WHY[n])}</span></td><td class=n>{val}</td>"
                   f"<td class=n>{w}</td><td class=n>{m}</td><td>{read}</td></tr>")
 
-    sigs = [preview.signal(s, 21 if n in preview.MARKETS.values() else 1)
-            for n, s in S.items() if n != "CPI headline"]
-    ups, downs = sigs.count(1), sigs.count(-1)
+    ups, downs = preview.tally(S)
     lean = ("more clues point to <b>easing</b> inflation" if downs > ups else
             "more clues point to <b>rising</b> inflation" if ups > downs else "the clues are <b>evenly split</b>")
     tldr = []
@@ -334,7 +342,7 @@ def _decision_verdict(results: pd.DataFrame | None, bank: str, tenors: tuple[str
         reading += f" Weaker evidence for the {' and '.join(weak)}."
     hikes = results.loc[results["move_bp"] > 0, f"{tenors[0]}_change_bp"].dropna()
     fell = (f" The {e(tenors[0])} yield <b>fell</b> on {int((hikes < 0).sum())} of {len(hikes)} rises in rates: "
-            "expected rises are usually in the price before the day." if len(hikes) and (hikes < 0).any() else "")
+            "what moves it is the surprise. A smaller rise than feared, or hints of fewer to come, can pull yields down." if len(hikes) and (hikes < 0).any() else "")
     return (f'<div class="card"><h3>{e(bank)}: {len(results)} {what}, since {results["date"].min():%b %Y}</h3>'
             '<div class="scroll"><table><tr><th>Yield</th><th class=n>Average move</th>'
             f'<th class=n>Nearby ordinary day</th><th class=n>p-value</th></tr>{rows}</table></div><p>{reading}{fell}</p></div>')
@@ -421,7 +429,7 @@ def about_section(model: analysis.RecessionModel | None, episodes: dict) -> str:
 <li><b>Test:</b> a one-variable probit model, refitted year by year on only what had already happened by then.</li>
 <li><b>Result:</b> it ranks recession months above calm ones {model.auc_walk_forward:.0%} of the time on data it had not
 seen, against {model.auc_insample:.0%} on data it had and 50% for guessing. {judged['followed_by_recession']} of {judged['judged']}
-inversions of that gap were followed by a recession within 36 months.</li>
+inversions of that gap were followed by a recession within 36 months (counting {judged["recessions_called"]} separate recession{"" if judged["recessions_called"] == 1 else "s"}).</li>
 <li><b>Limits:</b> few recessions to learn from, one input, and it gave high odds for 2024, when no recession came.
 <a href="{REPO}/blob/main/docs/method.md">Full method</a> · <a href="{REPO}">Code and tests</a></li></ul></div>
 """
@@ -449,9 +457,9 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
            as_of: date, stale: bool = False,
            japan: tuple[str, str] | None = None, decisions: str = "", about: str = "",
-           real: str = "") -> str:
+           real: str = "", real_finding: str = "") -> str:
     now = datetime.now(timezone.utc)
-    tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else [])
+    tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else []) + ([real_finding] if real_finding else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
     stale_banner = (f'<div class="stale-banner" role="status">Data may be stale: last observation '
                     f'{as_of:%d %B %Y}</div>' if stale else "")
@@ -490,7 +498,7 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
           fed_decisions: pd.DataFrame | None = None,
           boe_decisions: pd.DataFrame | None = None,
           boe_split: tuple[pd.DataFrame, pd.Timestamp | None] | None = None,
-          real_section: str = "") -> Path:
+          real_section: str = "", real_finding: str = "") -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
     as_of = curve.dropna(how="all").index[-1].date()
     try:
@@ -509,6 +517,6 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
     out.parent.mkdir(exist_ok=True)
     decisions = decision_days_section(fed_decisions, boe_decisions, boe_split)
     out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions,
-                          about_section(model, episodes), real_section))
+                          about_section(model, episodes), real_section, real_finding))
     (out.parent / ".nojekyll").touch()
     return out

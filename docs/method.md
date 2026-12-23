@@ -85,7 +85,7 @@ The UK release preview does not feed the US recession model. Each item and sourc
 | CPI core | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/dko8/mm23/data), `dko8` (`mm23`) |
 | CPI services | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7nn/mm23/data), `d7nn` (`mm23`) |
 | CPI food | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g8/mm23/data), `d7g8` (`mm23`) |
-| Pay growth, total and regular | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours), `kac3` and `kai9` (`lms`) |
+| Pay growth, total and regular | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours), `kac3` and `kai9` (`lms`). Both are shown; only regular pay counts in the tally, because total pay includes it |
 | Unemployment rate | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment), `mgsx` (`lms`) |
 | Bank Rate | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDBEDR` |
 | Gilt yields, 5y / 10y / 20y | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDSNZC` / `IUDMNZC` / `IUDLNZC` |

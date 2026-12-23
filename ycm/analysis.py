@@ -157,7 +157,11 @@ def missed_recessions(episodes: list[Episode], usrec: pd.Series, since: pd.Times
 
 def curve_regime(curve: pd.DataFrame, days: int, short: str = "2y", long: str = "10y",
                  min_bp: float = 2.0) -> dict | None:
-    """Classify a recent yield-curve move as a bull/bear steepener/flattener."""
+    """Classify a recent yield-curve move as a bull/bear steepener/flattener.
+
+    When the spread barely moves but both yields rise or fall by ``min_bp`` or more, it is a
+    parallel shift: "little changed" would hide the move in yields.
+    """
     if days < 1:
         raise ValueError("days must be positive")
     observations = curve[[short, long]].dropna()
@@ -170,8 +174,14 @@ def curve_regime(curve: pd.DataFrame, days: int, short: str = "2y", long: str = 
     d_long = float((latest[long] - previous[long]) * 100)
     d_spread = float(((latest[long] - latest[short]) -
                       (previous[long] - previous[short])) * 100)
-    if abs(d_spread) < min_bp:
-        label = "little changed"
+    # Round first, so floating-point noise can't decide a borderline case.
+    if round(abs(d_spread), 1) < min_bp:
+        if round(min(d_short, d_long), 1) >= min_bp:
+            label = "parallel shift up"
+        elif round(max(d_short, d_long), 1) <= -min_bp:
+            label = "parallel shift down"
+        else:
+            label = "little changed"
     else:
         direction = "steepener" if d_spread > 0 else "flattener"
         cycle = "bull" if (d_short + d_long) / 2 < 0 else "bear"

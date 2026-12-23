@@ -4,6 +4,8 @@
 
 This Python project tracks US Treasury yields and recession signals, tests the historical lead time of yield-curve inversions, and builds a daily-updated report and website. Its recession model is a 12-month-ahead probit based on the 10-year/3-month spread; the project also includes a UK gilt curve comparison and automated tests.
 
+**[View the live site](https://kayesixx.github.io/yield-curve-monitor/)**
+
 ![US Treasury spread history](docs/spread_history.png)
 
 ## What it shows
@@ -14,6 +16,9 @@ This Python project tracks US Treasury yields and recession signals, tests the h
 - Recession probabilities from a probit model, alongside in-sample and walk-forward validation.
 - Historical inversion episodes and their lead times to NBER recessions.
 - UK 10y–5y and 20y–10y gilt slopes.
+- How often the model's odds came true, by range.
+- The past year's move in US and UK long yields, split into real yield and priced-in inflation, with US, UK and Japanese 10-year real yields side by side.
+- Whether yields move more on Fed and Bank of England decision days than on ordinary days nearby.
 - Charts and a plain-English summary, with the latest generated findings below and in [`reports/latest.md`](reports/latest.md).
 
 ## Method
@@ -132,11 +137,9 @@ python -m venv .venv
 .venv/bin/pytest                # tests use synthetic data; no network required
 .venv/bin/ycm fed-days        # Treasury moves around Fed decisions
 .venv/bin/ycm boe-days        # gilt moves around Bank Rate decisions
+.venv/bin/ycm boe-windows     # how much of those moves was the announcement itself
+.venv/bin/ycm split           # long yields split into real yield and priced-in inflation (US, UK)
 .venv/bin/ycm term-premium    # Kim–Wright 10y term premium now
 ```
 
 Install the systemd user timer with `deploy/install-timer.sh` if you want scheduled runs; it is not required for local use.
-
-## Live site
-
-[View the live monitor](https://kayesixx.github.io/yield-curve-monitor/).

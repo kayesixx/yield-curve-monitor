@@ -63,7 +63,7 @@ The probit uses the monthly spread to estimate the recession indicator 12 months
 P(USREC at t+12 = 1 | spread_t) = Φ(α + β × spread_t)
 ```
 
-`Φ` is the standard normal cumulative distribution function. The coefficients `α` and `β` are fitted by maximum likelihood. This is a one-variable statistical association; it does not explain causes or forecast the timing of a recession.
+`Φ` is the standard normal cumulative distribution function. The coefficients `α` and `β` are fitted by maximum likelihood. The reported t-statistic treats every month as independent; spreads and recessions both persist from month to month, so it overstates the certainty. This is a one-variable statistical association; it does not explain causes or forecast the timing of a recession.
 
 ## Validation
 
@@ -85,7 +85,7 @@ The UK release preview does not feed the US recession model. Each item and sourc
 | CPI core | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/dko8/mm23/data), `dko8` (`mm23`) |
 | CPI services | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7nn/mm23/data), `d7nn` (`mm23`) |
 | CPI food | [ONS](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g8/mm23/data), `d7g8` (`mm23`) |
-| Pay growth, total and regular | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours), `kac3` and `kai9` (`lms`) |
+| Pay growth, total and regular | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours), `kac3` and `kai9` (`lms`). Both are shown; only regular pay counts in the tally, because total pay includes it |
 | Unemployment rate | [ONS](https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment), `mgsx` (`lms`) |
 | Bank Rate | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDBEDR` |
 | Gilt yields, 5y / 10y / 20y | [Bank of England database](https://www.bankofengland.co.uk/boeapps/database/), `IUDSNZC` / `IUDMNZC` / `IUDLNZC` |
@@ -105,6 +105,44 @@ These values are in basis points. The chart compares the two UK slopes with the 
 For each decision, the move is the close on the day minus the previous close. The test compares the average absolute move with ordinary days up to 60 trading days either side of each decision, because decisions bunch in volatile spells and a whole-history comparison would overstate the effect. The p-value is the share of 10,000 draws, each picking one nearby ordinary day per decision, whose average is at least as large.
 
 The Fed list contains rate changes only, so its other meetings count as ordinary days; the same is true of Bank of England holds before 2020. Closing yields also reflect any other news that day.
+
+### The announcement or other news?
+
+[`ycm/boe_windows.py`](../ycm/boe_windows.py) (`ycm boe-windows`) splits each Bank of England decision day since August 2015 in two:
+
+```text
+window_t = 100 × (move around the announcement + move around the press conference, if there was one)
+day_t    = 100 × (fitted yield_t − fitted yield on the previous observed day)
+other_t  = day_t − window_t
+```
+
+The window moves are the `GB5YT=RR` and `GB10YT=RR` columns of the UK Monetary Policy Event-Study Database: Braun, Miranda-Agrippino and Saha, "Measuring Monetary Policy in the UK: the UK Monetary Policy Event-Study Database", Journal of Monetary Economics (2024), [Bank of England](https://www.bankofengland.co.uk/working-paper/2023/measuring-monetary-policy-in-the-uk-ukmpd). Daily yields are the Bank's `IUDSNZC` (5-year) and `IUDMNZC` (10-year). The share explained is the R² of `day` on `window`, with a 95% range from 2,000 resamples of whole decision days.
+
+- The window uses a traded benchmark bond and the daily figure a fitted zero-coupon yield, so part of "other" is just that difference.
+- Days without a window or a gilt observation are dropped. Nothing is filled in.
+- The file is downloaded at most once a week and kept out of the repository, because licensed market data sits underneath. The site shows averages only. If a download fails, the last saved copy is used, and the page says when the latest decision isn't covered.
+
+## Real yield or inflation?
+
+[`ycm/yield_split.py`](../ycm/yield_split.py) (`ycm split`) splits a change in a long yield between two dates:
+
+```text
+nominal change = 100 × (nominal_end − nominal_start)
+real change    = 100 × (real_end − real_start)
+priced-in inflation change = nominal change − real change
+```
+
+Each date uses the last day, on or before it, when both yields exist, and the dates used are shown. The page shows the past year; `ycm split --start 2025-12-31 --end 2026-08-17` does any two dates.
+
+| Country | Nominal | Real |
+|---|---|---|
+| US, 10 and 30 years | FRED `DGS10`, `DGS30` | FRED `DFII10`, `DFII30` |
+| UK, 5, 10 and 30 years | [Bank of England](https://www.bankofengland.co.uk/statistics/yield-curves) nominal spot curve | Bank of England real spot curve |
+| Japan, 10 years (level only) | Ministry of Finance daily yield on the auction day | Yield at the lowest accepted price, latest 10-year inflation-indexed auction |
+
+The Bank's current-month file is read every day. Its archive, about 65 MB, is downloaded only when the saved history has a gap.
+
+Priced-in inflation is not a pure forecast: it includes a premium for inflation risk and a discount because inflation-linked bonds are harder to trade. UK bonds are linked to RPI, which has run above CPI, so UK and US real yields can't be compared directly. US yields are par yields and UK yields are zero-coupon yields. Japan's auction yield is a simple yield.
 
 ## Data handling and limitations
 

@@ -102,7 +102,7 @@ def findings(curve: pd.DataFrame, spreads: pd.DataFrame, episodes: dict[str, lis
     lines.append("### Recession model\n")
     lines.append(
         f"Probit: P(recession in t+{model.horizon}) = Φ({f.alpha:.2f} {f.beta:+.2f} × spread), "
-        f"spread in percentage points; slope t-stat {f.beta / f.se_beta:.1f}, "
+        f"spread in percentage points; slope t-stat {f.beta / f.se_beta:.1f} (overstated: neighbouring months are nearly the same observation), "
         f"McFadden pseudo-R² {f.pseudo_r2:.2f}, n = {f.n} months. "
         f"Ranking skill (AUC): {model.auc_insample:.2f} in-sample, "
         f"{model.auc_walk_forward:.2f} walk-forward out of sample, and "

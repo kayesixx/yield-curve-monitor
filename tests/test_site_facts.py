@@ -62,3 +62,30 @@ def test_recession_odds_are_for_one_month_not_a_window(monthly_model_frame):
     assert "recession by" not in tldr[0]
     assert "within 12 months" not in body
     assert not any("within 12 months" in text for _, text in site.GLOSSARY)
+
+
+def test_total_pay_is_shown_but_not_counted_twice():
+    def moved(name, change):
+        return Series(name, [("2026 Sep", 3.6), ("2026 Oct", 3.6 + change)])
+    data = {n: moved(n, c) for n, c in {
+        "CPI headline": 0.5, "CPI food": 0.6, "Pay growth (regular, 3m y/y)": -0.2,
+        "Pay growth (total, 3m y/y)": -0.4, "Unemployment rate": 0.1}.items()}
+    data["_errors"] = ["ignored"]
+    assert preview.tally(data) == (1, 2)
+
+
+def test_track_record_counts_separate_recessions_and_names_misses():
+    days = pd.bdate_range("1990-01-01", "2026-11-30")
+    s = pd.Series(100.0, index=days)
+    s.loc["1998-01":"1998-03"] = s.loc["1999-01":"1999-03"] = -50.0   # both before the same recession
+    spreads = pd.DataFrame({n: s for n in ("2s10s", "3m10y", "ntfs")})
+    usrec = pd.Series(0.0, index=pd.date_range("1960-01-01", "2026-11-01", freq="MS"))
+    usrec.loc["1970":"1970"] = usrec.loc["2000-01":"2000-06"] = usrec.loc["2008-01":"2008-12"] = 1.0
+    phase = pd.Series(range(len(usrec)), index=usrec.index) % 7
+    monthly = pd.DataFrame({"gs10": 3.0 + phase / 5, "tb3ms": 3.0, "usrec": usrec})
+    episodes = {n: analysis.inversion_episodes(spreads[n], usrec, n) for n in spreads}
+    curve = pd.DataFrame({t: 4.0 for t in ("3m", "2y", "5y", "10y", "30y")}, index=days)
+    model = analysis.recession_model(monthly)
+    body, _, _ = site.us_section(curve, spreads, monthly, episodes, model)
+    assert "<td class=n>2 of 2</td><td class=n>1</td><td>Jan 2008</td>" in body
+    assert "(counting 1 separate recession)" in site.about_section(model, episodes)

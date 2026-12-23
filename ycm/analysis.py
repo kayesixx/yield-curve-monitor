@@ -151,6 +151,22 @@ def missed_recessions(episodes: list[Episode], usrec: pd.Series, since: pd.Times
     return [s for s, _ in recession_periods(usrec) if s >= since and s not in flagged]
 
 
+def calibration(model: "RecessionModel", usrec: pd.Series, since: str = "1985",
+                bands: tuple[float, ...] = (0.0, 0.15, 0.30, 1.0)) -> list[dict]:
+    """How often a recession was under way ``horizon`` months after each range of real-time odds.
+
+    Months whose outcome is not known yet are left out.
+    """
+    outcome = usrec.dropna().shift(-model.horizon)
+    both = pd.DataFrame({"p": model.data["prob_realtime"], "y": outcome}).dropna().loc[since:]
+    rows = []
+    for low, high in zip(bands, bands[1:]):
+        inside = both[(both["p"] >= low) & ((both["p"] < high) | (high == bands[-1]))]
+        rows.append({"low": low, "high": high, "months": len(inside),
+                     "share": float(inside["y"].mean()) if len(inside) else None})
+    return rows
+
+
 # --------------------------------------------------------------------------
 # Current state
 # --------------------------------------------------------------------------

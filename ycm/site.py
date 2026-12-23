@@ -180,6 +180,16 @@ def us_section(curve: pd.DataFrame, spreads: pd.DataFrame, monthly: pd.DataFrame
         f"<td class=n>{'–' if ep.lead_months is None else f'{ep.lead_months:.0f}'}</td><td>{e(ep.outcome)}</td></tr>"
         for ep in episodes["2s10s"])
 
+    bands = analysis.calibration(model, monthly["usrec"])
+    band_rows = "".join(
+        f"<tr><td>{'under ' + format(b['high'], '.0%') if b['low'] == 0 else format(b['low'], '.0%') + ' or more' if b['high'] == 1 else format(b['low'], '.0%') + ' to ' + format(b['high'], '.0%')}</td>"
+        f"<td class=n>{b['months']}</td><td class=n>{'–' if b['share'] is None else format(b['share'], '.0%')}</td></tr>" for b in bands)
+    calibrated = (
+        "<h3>Can you trust the percentage?</h3>"
+        '<div class="scroll"><table><tr><th>Model said</th><th class=n>Months</th>'
+        f"<th class=n>In recession {model.horizon} months later</th></tr>{band_rows}</table></div>"
+        '<p class="muted"><small>Every month since 1985 whose outcome is known, with the model refitted each time on earlier months only. If the odds '
+        "were exact, the last column would fall inside the range in the first. Few recessions, so treat it as a rough check.</small></p>")
     premium = ("" if not (OUT.parent / "term_premium.png").exists() else
                '<figure><img src="term_premium.png" alt="US 10-year term premium">'
                '<figcaption>The term premium: the extra yield investors want for holding a 10-year bond instead of a run of short ones '
@@ -211,6 +221,7 @@ before each band.</figcaption></figure>
 tests forecasts made using only information available at the time. 0.5 is chance, and 1.0 is perfect.</p>
 {premium}<figure><img src="lead_times.png" alt="Lead times">
 <figcaption>How many months each inversion gave before the recession started.</figcaption></figure>
+{calibrated}
 <h3>Track record</h3>
 <div class="scroll"><table><tr><th>Spread</th><th class=n>Inversions followed by recession</th><th class=n>Separate recessions</th><th>Recessions missed</th><th class=n>Typical warning</th></tr>
 {''.join(rows)}</table></div>

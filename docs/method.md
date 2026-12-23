@@ -63,7 +63,7 @@ The probit uses the monthly spread to estimate the recession indicator 12 months
 P(USREC at t+12 = 1 | spread_t) = Φ(α + β × spread_t)
 ```
 
-`Φ` is the standard normal cumulative distribution function. The coefficients `α` and `β` are fitted by maximum likelihood. This is a one-variable statistical association; it does not explain causes or forecast the timing of a recession.
+`Φ` is the standard normal cumulative distribution function. The coefficients `α` and `β` are fitted by maximum likelihood. The reported t-statistic treats every month as independent; spreads and recessions both persist from month to month, so it overstates the certainty. This is a one-variable statistical association; it does not explain causes or forecast the timing of a recession.
 
 ## Validation
 

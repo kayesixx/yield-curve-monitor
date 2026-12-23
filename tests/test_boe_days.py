@@ -133,4 +133,6 @@ def test_boe_days_cli_prints_recent_summaries(monkeypatch, capsys):
     monkeypatch.setattr(boe_days, "summarise", lambda _: expected)
 
     assert cli.main(["boe-days"]) == 0
-    assert capsys.readouterr().out.strip() == expected[0]
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[0] == expected[0]
+    assert "expected by chance" in lines[-1]

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from ycm import cli
+from ycm import cli, significance
 from ycm.fed_days import calculate_fed_days, markdown_report
 
 
@@ -62,7 +62,10 @@ def test_markdown_report_includes_summary_line():
 
     report = markdown_report(calculate_fed_days(target_upper, yields))
 
-    assert "| 2024-01-03 | 2024-01-04 | +25.0 | 2024-01-02 | 2024-01-03 | +10.0 | +5.0 | -5.0 |" in report
+    assert "| 2024-01-03 | 2024-01-04 | +25.0 | 2024-01-02 | 2024-01-03 | +10.0 |" in report
+    assert "2y percentile" in report
+    assert "10y p-value" in report
+    assert "10,000 resamples of ordinary business-day moves" in report
     assert "Window is announcement-day close versus the prior close" in report
     assert "Average yield moves — hikes: 2y +10.0 bp, 2s10s -5.0 bp; cuts: no decisions." in report
 
@@ -83,5 +86,26 @@ def test_fed_days_cli_writes_markdown(tmp_path, monkeypatch, capsys):
     assert cli.main(["fed-days", "--offline"]) == 0
 
     output = tmp_path / "docs" / "fed_days.md"
+    stdout = capsys.readouterr().out
     assert "2024-01-03" in output.read_text(encoding="utf-8")
-    assert "report: docs/fed_days.md" in capsys.readouterr().out
+    assert "2y_pvalue" in stdout
+    assert "report: docs/fed_days.md" in stdout
+
+
+def test_same_day_fred_changes_keep_the_true_announcement_date():
+    days = pd.bdate_range("2015-12-10", "2015-12-22")
+    target = pd.Series(0.25, index=days)
+    target.loc["2015-12-16":] = 0.50
+    yields = pd.DataFrame({"2y": range(len(days)), "10y": range(len(days))}, index=days, dtype=float)
+    result = calculate_fed_days(target, yields).iloc[0]
+    assert result["date"] == pd.Timestamp("2015-12-16")
+    assert result["effective_date"] == pd.Timestamp("2015-12-17")
+    assert result["before_date"] == pd.Timestamp("2015-12-15")
+
+
+def test_ordinary_days_start_at_the_first_decision():
+    days = pd.bdate_range("2020-01-01", periods=40)
+    yields = pd.DataFrame({"2y": [float(i) for i in range(40)]}, index=days)
+    events = pd.DataFrame({"after_date": [days[20], days[30]], "2y_change_bp": [100.0, 100.0]})
+    out = significance.add_ordinary_day_significance(events, yields, ("2y",), draws=50)
+    assert out["2y_n"].tolist() == [18, 18]  # days 20-39 minus the two decisions

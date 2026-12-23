@@ -309,7 +309,7 @@ def lead_times(episodes_by_spread: dict[str, list[analysis.Episode]], path: Path
         ax.grid(axis="y", visible=False)
         ax.set_xlim(0, xmax)
         ax.set_xlabel("months from first inversion to recession start")
-        ax.set_title(SPREAD_TITLES.get(name, name), fontsize=11)
+        ax.set_title({"ntfs": "Near-term forward (NTFS)"}.get(name, SPREAD_TITLES.get(name, name)), fontsize=11)
     fig.suptitle("How far ahead did each inversion warn?", x=0.01, ha="left",
                  fontsize=14, fontweight="bold")
     _source(fig, "Episode = inversions at least 10 trading days long, merged if under 60 days apart. "

@@ -123,8 +123,14 @@ def cmd_real(args) -> int:
 
 def cmd_report(args, loaded=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
+    gilt_curve = None
+    try:
+        _, gilt_curve = boe_days.load(offline=args.offline)
+    except Exception as exc:
+        log.warning("UK gilt data unavailable for findings (%s)", exc)
     text = report.findings(curve, spreads, _episodes(spreads, monthly),
-                           analysis.recession_model(monthly), monthly["usrec"])
+                           analysis.recession_model(monthly), monthly["usrec"],
+                           gilt_curve=gilt_curve)
     out = report.write(text)
     print(f"report: {out.relative_to(PROJECT_DIR)} (README findings updated)")
     return 0
@@ -165,13 +171,28 @@ def cmd_check(args, loaded=None, japan_curve=None) -> int:
 
 def cmd_site(args, loaded=None, japan_curve=None) -> int:
     curve, spreads, monthly = loaded or _load(args)
+    fed_results = None
+    try:
+        fed_results = fed_days.fetch_fed_days(
+            offline=args.offline, max_age_hours=0 if args.refresh else 12
+        )
+    except Exception as exc:
+        log.warning("Fed decision-day data unavailable (%s)", exc)
+    gilt_curve = boe_results = None
+    try:
+        bank_rate, gilt_curve = boe_days.load(offline=args.offline)
+        boe_results = boe_days.calculate_boe_days(bank_rate, gilt_curve)
+    except Exception as exc:
+        log.warning("BoE decision-day data unavailable (%s)", exc)
     if japan_curve is None:
         try:
             japan_curve = _japan_curve(args)
         except Exception as exc:
             log.warning("Japan JGB data unavailable (%s); site will omit the JGB section", exc)
     out = site.build(curve, spreads, monthly, _episodes(spreads, monthly),
-                     analysis.recession_model(monthly), japan_curve=japan_curve)
+                     analysis.recession_model(monthly), japan_curve=japan_curve,
+                     gilt_curve=gilt_curve, fed_decisions=fed_results,
+                     boe_decisions=boe_results)
     print(f"site: {out.relative_to(PROJECT_DIR)}")
     return 0
 
@@ -212,6 +233,11 @@ def cmd_fed_days(args) -> int:
         return 0
 
     print(results.to_string(index=False))
+    print(
+        "Percentiles and two-sided empirical p-values use 10,000 resamples of ordinary "
+        "business-day moves for the same tenor since the first decision in the data; n is the number of ordinary daily moves. "
+        "Many tests are being run, so a few low p-values are expected by chance."
+    )
     out = PROJECT_DIR / "docs" / "fed_days.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(f"# Fed decision days\n\n{fed_days.markdown_report(results)}", encoding="utf-8")
@@ -224,6 +250,11 @@ def cmd_boe_days(args) -> int:
     changes = boe_days.calculate_boe_days(bank_rate, gilts)
     for summary in boe_days.summarise(changes):
         print(summary)
+    print(
+        "Percentiles and two-sided empirical p-values use 10,000 resamples of ordinary "
+        "business-day moves for the same tenor since the first decision in the data; n is the number of ordinary daily moves. "
+        "Many tests are being run, so a few low p-values are expected by chance."
+    )
     return 0
 
 

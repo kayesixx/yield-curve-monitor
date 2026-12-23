@@ -51,8 +51,27 @@ BOE_SERIES = {"IUDBEDR": "Bank Rate", "IUDSNZC": "Gilt 5y", "IUDMNZC": "Gilt 10y
 BOE_GILT_SERIES = ("IUDSNZC", "IUDMNZC", "IUDLNZC")
 MARKETS = {"GBPUSD=X": "GBP/USD", "BZ=F": "Brent ($)"}
 
-# Monetary Policy Committee decision dates (bankofengland.co.uk). Add new ones as announced.
-MPC_DATES = [date(2026, 12, 17)]
+# Monetary Policy Committee decision dates, used for "Coming up" and to spot decisions where
+# Bank Rate was held. 2027 dates are confirmed; add 2028 once they stop being provisional:
+# https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+MPC_DATES = (
+    date(2020, 1, 30), date(2020, 3, 26), date(2020, 5, 7), date(2020, 6, 18),
+    date(2020, 8, 6), date(2020, 9, 17), date(2020, 11, 5), date(2020, 12, 17),
+    date(2021, 2, 4), date(2021, 3, 18), date(2021, 5, 6), date(2021, 6, 24),
+    date(2021, 8, 5), date(2021, 9, 23), date(2021, 11, 4), date(2021, 12, 16),
+    date(2022, 2, 3), date(2022, 3, 17), date(2022, 5, 5), date(2022, 6, 16),
+    date(2022, 8, 4), date(2022, 9, 22), date(2022, 11, 3), date(2022, 12, 15),
+    date(2023, 2, 2), date(2023, 3, 23), date(2023, 5, 11), date(2023, 6, 22),
+    date(2023, 8, 3), date(2023, 9, 21), date(2023, 11, 2), date(2023, 12, 14),
+    date(2024, 2, 1), date(2024, 3, 21), date(2024, 5, 9), date(2024, 6, 20),
+    date(2024, 8, 1), date(2024, 9, 19), date(2024, 11, 7), date(2024, 12, 19),
+    date(2025, 2, 6), date(2025, 3, 20), date(2025, 5, 8), date(2025, 6, 19),
+    date(2025, 8, 7), date(2025, 9, 18), date(2025, 11, 6), date(2025, 12, 18),
+    date(2026, 2, 5), date(2026, 3, 19), date(2026, 4, 30), date(2026, 6, 18),
+    date(2026, 7, 30), date(2026, 9, 17), date(2026, 11, 5), date(2026, 12, 17),
+    date(2027, 2, 4), date(2027, 3, 18), date(2027, 4, 29), date(2027, 6, 17),
+    date(2027, 7, 29), date(2027, 9, 16), date(2027, 11, 4), date(2027, 12, 16),
+)
 
 # How a rise in each input tends to push the next CPI print or the BoE's view of it
 PRESSURE = {"CPI services": +1, "CPI core": +1, "CPI food": +1, "Pay growth (total, 3m y/y)": +1,
@@ -78,6 +97,23 @@ class Series:
 def _get(url: str, timeout: float = 25) -> bytes:
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
         return r.read()
+
+
+# ONS dates every three-month average to a single month, but not the same one: unemployment to
+# the middle month, pay growth to the last. Months from the labelled month to the period's end:
+ROLLING_QUARTER_END = {"Unemployment rate": 1, "Pay growth (total, 3m y/y)": 0,
+                       "Pay growth (regular, 3m y/y)": 0}
+
+
+def period(s: Series) -> str:
+    """The months the latest figure covers: 'Aug–Oct 2026' for a three-month average."""
+    label = pd.to_datetime(s.points[-1][0], format="%Y %b")
+    if s.name not in ROLLING_QUARTER_END:
+        return f"{label:%b %Y}"
+    end = label + pd.DateOffset(months=ROLLING_QUARTER_END[s.name])
+    start = end - pd.DateOffset(months=2)
+    first = f"{start:%b}" if start.year == end.year else f"{start:%b %Y}"
+    return f"{first}–{end:%b %Y}"
 
 
 def ons(name: str) -> Series:

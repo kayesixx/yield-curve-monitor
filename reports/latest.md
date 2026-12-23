@@ -63,7 +63,7 @@ _Data as of 22 December 2026. Regenerate with `ycm run`._
 
 ### Recession model
 
-Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0, McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 walk-forward out of sample, and 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
+Probit: P(recession in t+12) = Φ(-0.75 -0.57 × spread), spread in percentage points; slope t-stat -10.0 (overstated: neighbouring months are nearly the same observation), McFadden pseudo-R² 0.20, n = 872 months. Ranking skill (AUC): 0.83 in-sample, 0.79 walk-forward out of sample, and 0.79 real-time since 1985 (0.5 = coin flip, 1 = perfect).
 
 Peak real-time probability in the 2 years before each recession:
 

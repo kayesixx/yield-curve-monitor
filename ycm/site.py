@@ -50,6 +50,7 @@ GLOSSARY = [
     ("Inversion", "When short-term yields are above long-term ones (spread below zero). Markets are betting "
                   "rates will have to fall, usually because the economy is expected to weaken."),
     ("Gilt", "A UK government bond."),
+    ("Real yield", "The return on a bond after inflation, read from bonds whose payments rise with prices."),
     ("CPI", "Consumer Prices Index: the official UK inflation measure, published by the ONS."),
     ("Consensus", "The average forecast from economists before a release. Markets only move on the gap "
                   "between the actual number and consensus: the surprise."),
@@ -447,7 +448,8 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
 
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
            as_of: date, stale: bool = False,
-           japan: tuple[str, str] | None = None, decisions: str = "", about: str = "") -> str:
+           japan: tuple[str, str] | None = None, decisions: str = "", about: str = "",
+           real: str = "") -> str:
     now = datetime.now(timezone.utc)
     tldr = (us[1] if us else []) + (uk[1] if uk else []) + ([japan[1]] if japan else [])
     gloss = "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in GLOSSARY)
@@ -466,6 +468,7 @@ def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | No
 <p class="muted">Data as of {as_of:%d %B %Y} · built {now:%d %b %Y, %H:%M UTC}</p>
 {stale_banner}
 <nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#decisions">Decision days</a><a href="#japan">Japan JGB curve</a>
+{'<a href="#real">Real yields</a>' if real else ""}
 <a href="#glossary">Glossary</a><a href="{REPO}">Code</a></nav>
 <div class="card tldr"><b>The 30-second version</b><ul>{''.join(f'<li>{t}</li>' for t in tldr)}</ul></div>
 {about}
@@ -473,6 +476,7 @@ def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | No
 {uk[0] if uk else '<p class=muted>UK data unavailable today.</p>'}
 {decisions}
 {japan[0] if japan else '<p class=muted>Japan JGB data unavailable today.</p>'}
+{real}
 <h2 id="glossary">Glossary</h2><div class="card"><dl>{gloss}</dl></div>
 <footer>Built by <code>ycm site</code> from <a href="{REPO}">kayesixx/yield-curve-monitor</a>.
 For learning, not investment advice. Data: FRED, NBER, ONS, Bank of England, MOF Japan, Yahoo Finance.</footer>
@@ -485,7 +489,8 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
           gilt_curve: pd.DataFrame | None = None,
           fed_decisions: pd.DataFrame | None = None,
           boe_decisions: pd.DataFrame | None = None,
-          boe_split: tuple[pd.DataFrame, pd.Timestamp | None] | None = None) -> Path:
+          boe_split: tuple[pd.DataFrame, pd.Timestamp | None] | None = None,
+          real_section: str = "") -> Path:
     us = us_section(curve, spreads, monthly, episodes, model)
     as_of = curve.dropna(how="all").index[-1].date()
     try:
@@ -504,6 +509,6 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
     out.parent.mkdir(exist_ok=True)
     decisions = decision_days_section(fed_decisions, boe_decisions, boe_split)
     out.write_text(render(us, uk, as_of, stale or is_stale(as_of), japan, decisions,
-                          about_section(model, episodes)))
+                          about_section(model, episodes), real_section))
     (out.parent / ".nojekyll").touch()
     return out

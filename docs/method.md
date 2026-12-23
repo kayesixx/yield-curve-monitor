@@ -122,6 +122,28 @@ The window moves are the `GB5YT=RR` and `GB10YT=RR` columns of the UK Monetary P
 - Days without a window or a gilt observation are dropped. Nothing is filled in.
 - The file is downloaded at most once a week and kept out of the repository, because licensed market data sits underneath. The site shows averages only. If a download fails, the last saved copy is used, and the page says when the latest decision isn't covered.
 
+## Real yield or inflation?
+
+[`ycm/yield_split.py`](../ycm/yield_split.py) (`ycm split`) splits a change in a long yield between two dates:
+
+```text
+nominal change = 100 × (nominal_end − nominal_start)
+real change    = 100 × (real_end − real_start)
+priced-in inflation change = nominal change − real change
+```
+
+Each date uses the last day, on or before it, when both yields exist, and the dates used are shown. The page shows the past year; `ycm split --start 2025-12-31 --end 2026-08-17` does any two dates.
+
+| Country | Nominal | Real |
+|---|---|---|
+| US, 10 and 30 years | FRED `DGS10`, `DGS30` | FRED `DFII10`, `DFII30` |
+| UK, 5, 10 and 30 years | [Bank of England](https://www.bankofengland.co.uk/statistics/yield-curves) nominal spot curve | Bank of England real spot curve |
+| Japan, 10 years (level only) | Ministry of Finance daily yield on the auction day | Yield at the lowest accepted price, latest 10-year inflation-indexed auction |
+
+The Bank's current-month file is read every day. Its archive, about 65 MB, is downloaded only when the saved history has a gap.
+
+Priced-in inflation is not a pure forecast: it includes a premium for inflation risk and a discount because inflation-linked bonds are harder to trade. UK bonds are linked to RPI, which has run above CPI, so UK and US real yields can't be compared directly. US yields are par yields and UK yields are zero-coupon yields. Japan's auction yield is a simple yield.
+
 ## Data handling and limitations
 
 FRED series are fetched as CSV and cached locally. By default a cache younger than 12 hours is reused; when a refresh fails, an available cache is used instead. The daily curve freshness check is based on US business days. UK sources are fetched independently, so unavailable UK data does not prevent the US charts and site from being built.

@@ -16,6 +16,7 @@ This Python project tracks US Treasury yields and recession signals, tests the h
 - Recession probabilities from a probit model, alongside in-sample and walk-forward validation.
 - Historical inversion episodes and their lead times to NBER recessions.
 - UK 10y–5y and 20y–10y gilt slopes.
+- The gap between US and Japanese 10-year yields since the Bank of Japan began raising rates, and which side moved.
 - How often the model's odds came true, by range.
 - The past year's move in US and UK long yields, split into real yield and priced-in inflation, with US, UK and Japanese 10-year real yields side by side.
 - Whether yields move more on Fed and Bank of England decision days than on ordinary days nearby.

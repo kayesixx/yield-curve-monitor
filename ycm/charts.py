@@ -155,6 +155,26 @@ def japan_curve(curve: pd.DataFrame, path: Path) -> Path:
     return path
 
 
+def us_japan_gap(levels: pd.DataFrame, rises: list[pd.Timestamp], path: Path) -> Path:
+    """Plot the US minus Japan 10-year yield gap since 2022, marking Bank of Japan rate rises."""
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    shown = levels.loc[levels.index >= pd.Timestamp("2022-01-01"), "gap"]
+    ax.plot(shown.index, shown.values, lw=1.4, color=BLUE, label="US minus Japan, 10-year yield")
+    for i, day in enumerate(rises):
+        ax.axvline(day, color=ORANGE, lw=1, ls=":", label="Bank of Japan rate rise" if i == 0 else None)
+    ax.set_ylim(bottom=min(0, shown.min()))
+    ax.set_ylabel("percentage points")
+    ax.set_title("US minus Japanese 10-year yields")
+    ax.legend(loc="lower left", ncol=2)
+    ax.xaxis.set_major_locator(mdates.YearLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _source(fig, "Source: FRED, Japan Ministry of Finance, Bank of Japan.")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def real_breakeven(yields: pd.DataFrame, path: Path) -> Path:
     """Plot 10-year real and breakeven yields with nominal yield overlaid."""
     fig, ax = plt.subplots(figsize=(11, 4.8))

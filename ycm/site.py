@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, boe_days, boe_windows, preview, significance
+from . import analysis, boe_days, boe_windows, japan_gap, preview, significance
 from .data import PROJECT_DIR, is_stale
 from .formatting import ordinal
 
@@ -465,6 +465,13 @@ def japan_section(curve: pd.DataFrame) -> tuple[str, str]:
     return body, finding
 
 
+def _gap_with_us(curve: pd.DataFrame, japan_curve: pd.DataFrame) -> str:
+    try:
+        return japan_gap.section(japan_gap.gap(curve["10y"], japan_curve["10y"]))
+    except (KeyError, IndexError, ValueError):  # keep the rest of the Japan section
+        return ""
+
+
 def render(us: tuple[str, list[str], str] | None, uk: tuple[str, list[str]] | None,
            as_of: date, stale: bool = False,
            japan: tuple[str, str] | None = None, decisions: str = "", about: str = "",
@@ -521,6 +528,7 @@ def build(curve, spreads, monthly, episodes, model, out: Path = OUT,
     if japan_curve is not None:
         try:
             japan = japan_section(japan_curve)
+            japan = japan[0] + _gap_with_us(curve, japan_curve), japan[1]
             japan_as_of = japan_curve.dropna(subset=["2y", "10y"]).index[-1].date()
             stale = is_stale(japan_as_of)
         except (IndexError, ValueError):

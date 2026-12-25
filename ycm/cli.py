@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import alerts, analysis, boe_days, boe_windows, charts, data, fed_days, japan, preview, real_yields, report, site, term_premium, yield_split
+from . import alerts, analysis, boe_days, boe_windows, charts, data, fed_days, japan, japan_gap, preview, real_yields, report, site, term_premium, yield_split
 from .data import PROJECT_DIR
 
 log = logging.getLogger(__name__)
@@ -98,6 +98,13 @@ def cmd_charts(args, loaded=None, gilt_spreads=None, japan_curve=None) -> int:
             log.warning("Japan JGB data unavailable (%s); skipping JGB curve chart", exc)
     if japan_curve is not None:
         paths.append(charts.japan_curve(japan_curve, CHART_DIR / "japan_curve.png"))
+        try:  # an extra chart must never stop the daily run
+            levels = japan_gap.gap(curve["10y"], japan_curve["10y"])
+            if japan_gap.finding(levels):
+                paths.append(charts.us_japan_gap(levels, japan_gap.rises_in(levels),
+                                                 CHART_DIR / "us_japan_gap.png"))
+        except (KeyError, IndexError, ValueError) as exc:
+            log.warning("US-Japan gap chart unavailable (%s)", exc)
     if history is not None:
         paths.append(charts.term_premium(history, usrec, CHART_DIR / "term_premium.png"))
     paths.extend([

@@ -42,7 +42,7 @@ padding:10px 14px;margin:12px 0;font-weight:600}
 </style></head><body><main>
 <h1>Macro Monitor</h1>
 <p>A Python project that rebuilds itself every trading day: a tested US recession model, a UK inflation checklist, and bond yields for the US, UK and Japan.</p>
-<p class="muted">Data as of 22 December 2026 · built 26 Dec 2026, 21:30 UTC</p>
+<p class="muted">Data as of 22 December 2026 · built 27 Dec 2026, 09:01 UTC</p>
 
 <nav><a href="#us">US yield curve</a><a href="#uk">UK preview</a><a href="#decisions">Decision days</a><a href="#japan">Japan JGB curve</a>
 <a href="#real">Real yields</a>
@@ -150,6 +150,14 @@ expected by chance.</p>
 <figure><img src="japan_curve.png" alt="Japanese government bond yields at 2, 10, and 30 years since 2000">
 <figcaption>The 2-year, 10-year and 30-year JGB yields over time.</figcaption></figure>
 <p>Japan's current 10y-2y JGB slope is <b>+88bp</b>, at the <b>62nd percentile</b> since 2000.</p>
+
+<h3 id="japan-gap">The gap with US yields</h3>
+<figure><img src="us_japan_gap.png" alt="US minus Japanese 10-year yields, with Bank of Japan rate rises marked">
+<figcaption>US minus Japanese 10-year government bond yields. Dotted lines are Bank of Japan rate rises.</figcaption></figure>
+<p>On 18 March 2024, before the Bank of Japan's first rise, US 10-year yields were <b>3.57 points</b> above Japan's. On 22 December 2026, after 7 rises, the gap was <b>2.27 points</b>. Over that time Japan's yield rose 198bp and the US yield rose 68bp.</p>
+<p class="muted">A smaller gap gives investors less extra yield for holding US bonds instead of Japanese ones, before any
+move in the yen or the cost of protecting against it. The dotted lines show when rates rose, not what caused each move: US news moves the gap too.
+Sources: FRED, Japan Ministry of Finance, Bank of Japan.</p>
 
 <h2 id="real">5. Real yield or inflation?</h2>
 <p class="muted">A bond's yield has two parts: the return after inflation (the real yield), and cover for the inflation investors expect. Which part moved?</p>

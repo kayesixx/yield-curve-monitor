@@ -1,10 +1,10 @@
 # Yield curve monitor: latest findings
 
-_Data as of 28 December 2026. Regenerate with `ycm run`._
+_Data as of 29 December 2026. Regenerate with `ycm run`._
 
 ### Past month’s 2s10s move
 
-**bear flattener**: 2y +24 bp, 10y +19 bp, 2s10s -5 bp.
+**bear flattener**: 2y +16 bp, 10y +13 bp, 2s10s -3 bp.
 
 ### UK gilt curve moves
 
@@ -16,9 +16,9 @@ _Data as of 28 December 2026. Regenerate with `ycm run`._
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +19 bp | +2 | -5 | -51 | positive since Sep 2024 | 25th |
-| 3m10y | +54 bp | -2 | +3 | +1 | positive since Oct 2025 | 24th |
-| ntfs | +48 bp | -0 | +14 | +70 | positive since Mar 2026 | 31st |
+| 2s10s | +22 bp | +6 | -3 | -46 | positive since Sep 2024 | 27th |
+| 3m10y | +60 bp | +3 | +1 | +14 | positive since Oct 2025 | 26th |
+| ntfs | +50 bp | -3 | +6 | +76 | positive since Mar 2026 | 32nd |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 

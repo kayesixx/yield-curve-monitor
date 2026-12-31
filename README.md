@@ -34,11 +34,11 @@ This is a small-sample, single-predictor model, not a causal explanation or inve
 <summary>Expand current report</summary>
 
 <!-- FINDINGS:START -->
-_Data as of 29 December 2026. Regenerate with `ycm run`._
+_Data as of 30 December 2026. Regenerate with `ycm run`._
 
 ### Past month’s 2s10s move
 
-**bear flattener**: 2y +16 bp, 10y +13 bp, 2s10s -3 bp.
+**bear steepener**: 2y +9 bp, 10y +13 bp, 2s10s +4 bp.
 
 ### UK gilt curve moves
 
@@ -50,9 +50,9 @@ _Data as of 29 December 2026. Regenerate with `ycm run`._
 
 | Spread | Level | 1w Δ | 1m Δ | 1y Δ | Regime | Percentile vs history |
 |---|---|---|---|---|---|---|
-| 2s10s | +22 bp | +6 | -3 | -46 | positive since Sep 2024 | 27th |
-| 3m10y | +60 bp | +3 | +1 | +14 | positive since Oct 2025 | 26th |
-| ntfs | +50 bp | -3 | +6 | +76 | positive since Mar 2026 | 32nd |
+| 2s10s | +23 bp | +6 | +4 | -45 | positive since Sep 2024 | 27th |
+| 3m10y | +60 bp | +3 | -1 | +10 | positive since Oct 2025 | 26th |
+| ntfs | +48 bp | -6 | -6 | +70 | positive since Mar 2026 | 31st |
 
 **Recession probability (12 months ahead):** 12% for November 2027 (real-time probit on the 3m10y spread). This cycle's peak was 73% in May 2023.
 
